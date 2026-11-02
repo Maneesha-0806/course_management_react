@@ -41,7 +41,7 @@ export const CourseProvider = ({ children }) => {
   const updateCourse = async (id, courseData) => {
     try {
       const response = await apiClient.put(`/courses/${id}`, courseData);
-      setCourses((prev) => prev.map((c) => (c.id === id ? response.data.data : c)));
+      setCourses((prev) => prev.map((c) => ((c._id || c.id) === id ? response.data.data : c)));
       return { success: true };
     } catch (err) {
       console.error("Error updating course:", err);
@@ -52,7 +52,7 @@ export const CourseProvider = ({ children }) => {
   const deleteCourse = async (id) => {
     try {
       await apiClient.delete(`/courses/${id}`);
-      setCourses((prev) => prev.filter((c) => c.id !== id));
+      setCourses((prev) => prev.filter((c) => (c._id || c.id) !== id));
       return { success: true };
     } catch (err) {
       console.error("Error deleting course:", err);

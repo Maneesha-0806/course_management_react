@@ -26,7 +26,10 @@ const CourseForm = () => {
 
   useEffect(() => {
     if (isEditMode && courses.length > 0) {
-      const courseToEdit = courses.find(c => c.id === id || c.id === parseInt(id));
+      const courseToEdit = courses.find(c => {
+        const courseId = c._id || c.id;
+        return courseId === id || courseId === parseInt(id);
+      });
       if (courseToEdit) {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setFormData({

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import api from '../services/api';
+import apiClient from '../services/apiClient';
 import { useCourses } from '../context/CourseContext';
 import { Badge, Box, Button, Container, Flex, Heading, Input, Progress, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
 
@@ -13,7 +13,7 @@ const CourseRoster = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
   const safeCourses = Array.isArray(courses) ? courses : [];
-  const course = safeCourses.find((item) => String(item.id) === String(id));
+  const course = safeCourses.find((item) => String(item._id || item.id) === String(id));
   const courseTitle = course?.title || course?.courseName || 'Course Details';
 
   useEffect(() => {
@@ -22,26 +22,25 @@ const CourseRoster = () => {
     const fetchRoster = async () => {
       try {
         setLoading(true);
-        const [usersResponse, enrollmentsResponse] = await Promise.all([
-          api.get('/users'),
-          api.get('/enrollments')
+        const [enrollmentsResponse, progressResponse] = await Promise.all([
+          apiClient.get('/enrollments', { params: { courseId: id } }),
+          apiClient.get('/progress', { params: { courseId: id } })
         ]);
-
-        const usersById = new Map(
-          Array.isArray(usersResponse.data) ? usersResponse.data.map((user) => [String(user.id), user]) : []
+        const progressByStudent = new Map(
+          (progressResponse.data.progress || []).map((item) => [
+            String(item.student?._id || item.student),
+            item.progressPercentage
+          ])
         );
-
-        const roster = (Array.isArray(enrollmentsResponse.data) ? enrollmentsResponse.data : [])
-          .filter((enrollment) => String(enrollment.courseId) === String(id))
-          .map((enrollment) => {
-            const student = usersById.get(String(enrollment.userId));
-            const progress = Number(enrollment.progress) || 0;
+        const roster = (enrollmentsResponse.data.enrollments || []).map((enrollment) => {
+            const student = enrollment.student;
+            const progress = Number(progressByStudent.get(String(student?._id))) || 0;
 
             return {
-              id: enrollment.id,
-              name: student?.name || `User ${enrollment.userId}`,
+              id: enrollment._id,
+              name: student?.name || 'Student unavailable',
               email: student?.email || 'Email unavailable',
-              date: enrollment.date || enrollment.createdAt || 'Not available',
+              date: enrollment.enrolledAt || enrollment.createdAt || 'Not available',
               progress: Math.min(Math.max(progress, 0), 100)
             };
           });
@@ -80,7 +79,7 @@ const CourseRoster = () => {
   const handleDropStudent = async (studentId, studentName) => {
     if (!window.confirm(`Are you sure you want to remove ${studentName} from this course?`)) return;
     try {
-      await api.delete(`/enrollments/${studentId}`);
+      await apiClient.delete(`/enrollments/admin/${studentId}`);
       setStudents((previousStudents) => previousStudents.filter((student) => student.id !== studentId));
       setError('');
     } catch (deleteError) {

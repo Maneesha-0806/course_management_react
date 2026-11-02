@@ -19,7 +19,7 @@ export const AuthProvider = ({ children }) => {
     setIsInitializing(false);
   }, []);
 
-  const login = async (email, password, expectedRole) => {
+  const login = async (email, password) => {
     try {
       // Task 9: Call the new Express login API
       const response = await apiClient.post('/auth/login', { email, password });
@@ -27,7 +27,7 @@ export const AuthProvider = ({ children }) => {
       
       // To keep your frontend routing happy, we append the requested role 
       // (Since Express currently treats everyone as a student)
-      const userWithRole = { ...student, role: expectedRole || 'student' };
+      const userWithRole = { ...student, role: student.role };
 
       // Task 10: Store the real JWT token
       localStorage.setItem('token', token);

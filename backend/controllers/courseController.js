@@ -1,31 +1,31 @@
-const { getAllCourses, getCourseById, createCourse, updateCourse, deleteCourse } = require("../services/courseService");
+const Course = require("../models/Course");
 
-const getCourses = (req, res) => {
-    const courses = getAllCourses();
-    res.status(200).json({ success: true, count: courses.length, data: courses });
+const getCourses = async (req, res) => {
+  const courses = await Course.find();
+  res.status(200).json({ data: courses });
 };
 
-const getCourse = (req, res) => {
-    const course = getCourseById(req.params.id);
-    if (!course) return res.status(404).json({ success: false, message: "Course not found" });
-    res.status(200).json({ success: true, data: course });
+const getCourseById = async (req, res) => {
+  const course = await Course.findById(req.params.id);
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  res.status(200).json({ data: course });
 };
 
-const addCourse = (req, res) => {
-    const newCourse = createCourse(req.body);
-    res.status(201).json({ success: true, message: "Course created", data: newCourse });
+const createCourse = async (req, res) => {
+  const course = await Course.create(req.body);
+  res.status(201).json({ data: course });
 };
 
-const editCourse = (req, res) => {
-    const updatedCourse = updateCourse(req.params.id, req.body);
-    if (!updatedCourse) return res.status(404).json({ success: false, message: "Course not found" });
-    res.status(200).json({ success: true, message: "Course updated", data: updatedCourse });
+const updateCourse = async (req, res) => {
+  const course = await Course.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  res.status(200).json({ data: course });
 };
 
-const removeCourse = (req, res) => {
-    const deleted = deleteCourse(req.params.id);
-    if (!deleted) return res.status(404).json({ success: false, message: "Course not found" });
-    res.status(200).json({ success: true, message: "Course deleted" });
+const deleteCourse = async (req, res) => {
+  const course = await Course.findByIdAndDelete(req.params.id);
+  if (!course) return res.status(404).json({ message: "Course not found" });
+  res.status(200).json({ message: "Course deleted successfully" });
 };
 
-module.exports = { getCourses, getCourse, addCourse, editCourse, removeCourse };
+module.exports = { getCourses, getCourseById, createCourse, updateCourse, deleteCourse };

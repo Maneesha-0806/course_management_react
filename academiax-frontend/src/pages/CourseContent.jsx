@@ -33,7 +33,7 @@ const CourseContent = () => {
   }
 
   // 3. Find the course from the global API data
-  const course = safeCourses.find((c) => String(c.id) === String(courseId));
+  const course = safeCourses.find((c) => String(c._id || c.id) === String(courseId));
 
   if (!course) {
     return (
@@ -47,13 +47,16 @@ const CourseContent = () => {
     );
   }
 
-  const enrollment = safeEnrollments.find((item) => String(item.courseId) === String(course.id));
+  const resolvedCourseId = course._id || course.id;
+  const enrollment = safeEnrollments.find((item) => (
+    String(item.course?._id || item.course?.id || item.course) === String(resolvedCourseId)
+  ));
   if (!enrollment) {
     return (
       <Box p={10} textAlign="center">
         <Heading size="lg" mb={4}>Enrollment required</Heading>
         <Text color="gray.500" mb={6}>Enroll in this course before opening its learning roadmap.</Text>
-        <Button as={RouterLink} to={`/courses/${course.id}`} colorScheme="blue">View Course</Button>
+        <Button as={RouterLink} to={`/courses/${resolvedCourseId}`} colorScheme="blue">View Course</Button>
       </Box>
     );
   }
@@ -81,7 +84,7 @@ const CourseContent = () => {
           </Box>
 
           {/* Optional link to course materials */}
-          <Button as={RouterLink} to={`/materials?course=${course.id}`} variant="outline" colorScheme="blue">
+          <Button as={RouterLink} to={`/materials?course=${resolvedCourseId}`} variant="outline" colorScheme="blue">
             Course Materials
           </Button>
         </Flex>
@@ -124,7 +127,7 @@ const CourseContent = () => {
                     {/* Links to the VideoPlayer page for this specific module */}
                     <Button
                       as={RouterLink}
-                      to={`/learning/${course.id}/video/${moduleId}`}
+                      to={`/learning/${resolvedCourseId}/video/${moduleId}`}
                       colorScheme={index === 0 ? 'blue' : 'gray'}
                       variant={index === 0 ? 'solid' : 'outline'}
                       px={8}

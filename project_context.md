@@ -8,10 +8,10 @@ This document describes the implementation currently present in the repository. 
 - Type: React single-page course-management and e-learning application
 - Repository root: `course_management_system_react`
 - Frontend: `academiax-frontend`
-- Backend API: `backend` (Node.js/Express)
+- Backend API: `backend` (Node.js/CommonJS/Express)
 - Mock data API: `mock-api` (json-server)
-- Current maturity: coursework/prototype application, transitioning to a real backend.
-- Languages: JavaScript, JSX, and CommonJS JavaScript in the backend
+- Current maturity: coursework/prototype application using a hybrid backend architecture
+- Languages: JavaScript, JSX, and CommonJS JavaScript
 - UI library: Chakra UI
 - Frontend build tool: Vite
 
@@ -20,16 +20,11 @@ The application has two role-oriented experiences:
 1. Students can browse courses, enroll, view learning content, submit assignments, read notifications, and view certificates.
 2. Admin/faculty users can view dashboard metrics, manage courses, inspect rosters, and review or grade assignments.
 
-The implementation currently uses a **hybrid API architecture**:
-
-- **Authentication & Courses (Port 5005):** The Express backend now securely handles user registration, JWT-based login, and all Course CRUD operations. 
-- **Learning Features (Port 5000):** The mock `json-server` API still handles enrollments, submissions, and notifications.
-
 ## 2. Repository layout
 
 ```text
 course_management_system_react/
-├── project-context.md
+├── project_context.md
 ├── academiax-frontend/
 │   ├── package.json
 │   ├── vite.config.js
@@ -37,32 +32,38 @@ course_management_system_react/
 │   ├── public/
 │   └── src/
 │       ├── App.jsx
-│       ├── main.jsx
 │       ├── index.css
+│       ├── main.jsx
+│       ├── theme.js
+│       ├── assets/
 │       ├── components/
 │       ├── context/
 │       ├── pages/
 │       └── services/
-│           ├── api.js           # json-server client (Port 5000)
-│           └── apiClient.js     # Express API client with JWT interceptor (Port 5005)
+│           ├── api.js
+│           └── apiClient.js
 ├── backend/
 │   ├── package.json
 │   ├── server.js
+│   ├── config/
 │   ├── controllers/
 │   │   ├── authController.js
 │   │   └── courseController.js
-│   ├── data/
-│   │   ├── courses.js           # In-memory courses array
-│   │   └── students.js          # In-memory users array
 │   ├── middleware/
-│   │   ├── authMiddleware.js    # JWT verification
-│   │   ├── authValidation.js    
+│   │   ├── authMiddleware.js
+│   │   ├── authValidation.js
 │   │   ├── courseValidation.js
 │   │   ├── errorMiddleware.js
-│   │   └── notFoundMiddleware.js
+│   │   ├── notFoundMiddleware.js
+│   │   └── roleMiddleware.js
+│   ├── models/
+│   │   ├── Course.js
+│   │   └── User.js
 │   ├── routes/
 │   │   ├── authRoutes.js
 │   │   └── courseRoutes.js
+│   ├── scripts/
+│   │   └── createAdmin.js
 │   └── services/
 │       ├── authService.js
 │       └── courseService.js
@@ -71,118 +72,323 @@ course_management_system_react/
     └── package.json
 ```
 
+The backend uses MongoDB models. There are no active in-memory `data/courses.js` or `data/students.js` stores in the current implementation.
+
 ## 3. Technology and commands
 
 ### Frontend dependencies
 
-- React `19.2.8`, Vite `8.3.0`, React Router DOM `7.18.4`, Chakra UI `2.8.2`, Axios `1.20.0`
+- React `19.2.8`
+- Vite `8.3.0`
+- React Router DOM `7.18.4`
+- Chakra UI `2.8.2`
+- Axios `1.20.0`
 
-### Backend dependencies (Express)
+Run from `academiax-frontend`:
 
-- `express`, `cors`, `dotenv`, `morgan`
-- `bcryptjs` (Password hashing)
-- `jsonwebtoken` (JWT creation/verification)
+```powershell
+npm run dev       # Start the Vite development server
+npm run build     # Create a production build
+npm run lint      # Run ESLint
+npm run preview   # Preview a production build
+```
 
-### Express API (Port 5005)
+### Backend dependencies
+
+- Express
+- Mongoose
+- Cors
+- Dotenv
+- Morgan
+- Bcryptjs
+- Jsonwebtoken
 
 Run from `backend`:
+
 ```powershell
-npm run dev       # nodemon server.js
+npm start         # Start server.js
+npm run dev       # Start server.js with Nodemon
 ```
-The server runs on port `5005` to avoid Windows OS conflicts. 
 
-Available endpoints:
+The backend listens on port `5005`.
+
+The backend requires environment configuration for MongoDB and JWT signing. The supported variable names are:
+
 ```text
-POST   /api/v1/auth/register    # Hashes password, saves to memory
-POST   /api/v1/auth/login       # Verifies hash, returns JWT
-GET    /api/v1/courses          # Public
-GET    /api/v1/courses/:id      # Public
-POST   /api/v1/courses          # Protected (Requires JWT)
-PUT    /api/v1/courses/:id      # Protected (Requires JWT)
-DELETE /api/v1/courses/:id      # Protected (Requires JWT)
+MONGO_URI
+JWT_SECRET
+JWT_EXPIRES_IN
+FACULTY_SECRET
+ADMIN_EMAIL
+ADMIN_PASSWORD
 ```
 
-### Mock API (Port 5000)
+Do not commit the values of these variables.
+
+### Mock API
 
 Run from `mock-api`:
+
 ```powershell
-npx json-server db.json --port 5000
+npm start
 ```
-Required for enrollments, submissions, and notifications.
 
-## 4. Frontend runtime architecture
+The package script currently starts json-server on port `5002`:
 
-The provider tree is located in `src/main.jsx`.
+```text
+json-server --watch db.json --port 5002
+```
+
+However, the frontend client is configured for port `5000`. To use the mock API without changing application code, start it explicitly on port `5000`:
+
+```powershell
+npx json-server --watch db.json --port 5000
+```
+
+This port mismatch is a current configuration inconsistency.
+
+## 4. API boundaries and persistence
+
+The frontend uses two independent Axios clients:
+
+### Express client
+
+[apiClient.js](academiax-frontend/src/services/apiClient.js) is configured for:
+
+```text
+http://localhost:5005/api/v1
+```
+
+It is used by:
+
+- `AuthContext`
+- `CourseContext`
+
+The request interceptor attaches the JWT stored in `localStorage.token` as a Bearer token.
+
+The Express backend persists users and courses in MongoDB through Mongoose:
+
+- `User` model: `backend/models/User.js`
+- `Course` model: `backend/models/Course.js`
+- `Enrollment` model: `backend/models/Enrollment.js`
+- `LearningProgress` model: `backend/models/LearningProgress.js`
+
+### json-server client
+
+[api.js](academiax-frontend/src/services/api.js) is configured for:
+
+```text
+http://localhost:5000
+```
+
+It is used by:
+
+- `EnrollmentContext`
+- `SubmissionContext`
+- `NotificationContext`
+- Some dashboard and roster page operations
+
+Enrollment, submission, notification, and related mock data are persisted in `mock-api/db.json`.
+
+The mock database contains legacy course records using both `courseName` and `title`. Express course records use the Mongoose `title` field.
+
+## 5. Express API
+
+### Health and root endpoints
+
+```text
+GET    /
+GET    /api/health
+```
+
+### Authentication endpoints
+
+```text
+POST   /api/v1/auth/register
+POST   /api/v1/auth/login
+```
+
+Registration hashes passwords with bcryptjs and creates a MongoDB user. The backend assigns:
+
+- `faculty` when the submitted `facultyKey` matches `FACULTY_SECRET`
+- `student` otherwise
+
+The user schema supports `student`, `faculty`, and `admin` roles.
+
+Login verifies the password and returns a JWT containing the user email, role, and MongoDB user ID.
+
+### Course endpoints
+
+```text
+GET    /api/v1/courses
+GET    /api/v1/courses/:id
+POST   /api/v1/courses
+PUT    /api/v1/courses/:id
+DELETE /api/v1/courses/:id
+```
+
+Course reads are public. Course creation, updates, and deletion require:
+
+1. A valid JWT.
+2. An `admin` or `faculty` role in the JWT.
+
+The course model requires:
+
+- `title`
+- `description`
+- `instructor`
+- `category`
+
+### Enrollment and learning progress endpoints
+
+```text
+POST   /api/v1/enrollments
+GET    /api/v1/enrollments/my-courses
+DELETE /api/v1/enrollments/:courseId
+GET    /api/v1/enrollments?courseId=:courseId
+DELETE /api/v1/enrollments/admin/:enrollmentId
+
+PUT    /api/v1/progress
+GET    /api/v1/progress/my-progress
+GET    /api/v1/progress?courseId=:courseId
+```
+
+Student enrollment responses contain populated `course` documents and use
+MongoDB `_id` values. Faculty and administrators can inspect course rosters
+through the authenticated enrollment and progress query endpoints.
+
+## 6. Frontend runtime architecture
+
+The provider tree is defined in `academiax-frontend/src/main.jsx`:
 
 ```text
 ChakraProvider
 └── BrowserRouter
-    └── AuthProvider         <-- Backed by Express (apiClient.js)
-        └── CourseProvider   <-- Backed by Express (apiClient.js)
-            └── EnrollmentProvider   <-- Backed by json-server (api.js)
+    └── AuthProvider         <-- Express apiClient.js
+        └── CourseProvider   <-- Express apiClient.js
+            └── EnrollmentProvider   <-- json-server api.js
                 └── SubmissionProvider
                     └── NotificationProvider
                         └── App
 ```
 
-## 5. Authentication and Authorization
+The main route definitions are in `academiax-frontend/src/App.jsx`.
 
-### Session Behavior (JWT)
+### Public routes
 
-Authentication is now fully integrated with the Express backend.
-- **Login:** `loginStudent` posts to `/api/v1/auth/login`. Express compares the password against the `bcryptjs` hash and returns a signed JSON Web Token (JWT).
-- **Storage:** The JWT is saved in `localStorage.token`. The user object is saved in `localStorage.user`.
-- **Interceptor:** `src/services/apiClient.js` automatically intercepts all requests and attaches `Authorization: Bearer <token>`.
+```text
+/
+/login
+/register
+/courses
+/courses/:id
+/forgot-password
+/reset-password
+/admin/login
+/admin/register
+```
 
-### The Authorization Split (Frontend vs. Backend)
+### Student-protected routes
 
-- **Backend Authentication:** The Express `authMiddleware.js` only verifies that a token is valid (Authentication). It does *not* check if the user is an admin. Technically, any logged-in student has the API credentials to create a course.
-- **Frontend Authorization:** The application relies entirely on the React frontend to prevent students from accessing admin features. `ProtectedRoute.jsx` intercepts routes requiring the `admin` role and forcefully redirects students back to the student dashboard.
+```text
+/dashboard
+/enrollment-success
+/learning/:courseId
+/materials
+/learning/:courseId/video/:moduleId
+/my-courses
+/assignments
+/notifications
+/certificate/:courseId
+```
 
-Because the UI strictly blocks navigation, a valid student cannot access the "Add Course" form, bridging the authorization gap for this prototype.
+### Admin-protected routes
 
-## 6. API boundaries and persistence
+```text
+/admin/dashboard
+/admin/courses
+/admin/courses/new
+/admin/courses/:id/edit
+/admin/courses/:id/roster
+/admin/assignments
+```
 
-### Express Client (`src/services/apiClient.js`)
-Configured to `http://localhost:5005/api/v1`. Used exclusively by `AuthContext` and `CourseContext`. It automatically injects the JWT.
-- **Data Persistence:** Student accounts and Courses are stored in Javascript arrays (`data/students.js` and `data/courses.js`). **This data is volatile and resets every time the Node.js server restarts.**
+`ProtectedRoute.jsx` enforces the required role in the frontend and redirects unauthenticated or incorrectly scoped users.
 
-### Legacy Mock Client (`src/services/api.js`)
-Configured to `http://localhost:5000`. Used by `EnrollmentContext`, `SubmissionContext`, and `NotificationContext`.
-- **Data Persistence:** Read/Writes are saved permanently to `mock-api/db.json`.
+## 7. Authentication and authorization
 
-### Data Contract Resolution
-The course fields have been standardized for the Express backend. The backend strictly requires `title`, `instructor`, `category`, and `description`. `AdminCourses.jsx` and `CourseForm.jsx` have been updated to map to `title` instead of the legacy `courseName` format.
+`AuthContext.jsx`:
 
-## 7. Page and component responsibilities
+- Restores the user and JWT from local storage.
+- Logs in through Express `/auth/login`.
+- Stores the returned JWT in `localStorage.token`.
+- Stores the returned user in `localStorage.user`.
+- Registers users through Express `/auth/register`.
+- Clears both values on logout.
 
-### Context/service files
+The frontend admin login page calls the same login function as student login. The backend role in the returned JWT and user object determines access.
 
-- `AuthContext.jsx`: Calls Express to register/login, saves JWT to localStorage, handles logout.
-- `CourseContext.jsx`: Express-backed course CRUD using the authenticated `apiClient`.
-- `apiClient.js`: Secure Axios instance pointing to `5005` with a JWT interceptor.
-- `api.js`: Legacy Axios instance pointing to `5000` for `json-server` features.
+The backend independently enforces course mutation authorization through:
 
-### Admin pages
+- `authMiddleware.js`: verifies the Bearer JWT.
+- `roleMiddleware.js`: permits only the roles specified by the route.
 
-- `AdminDashboard.jsx`: Live Chakra UI dashboard combining Express course counts, json-server enrollment counts, and json-server pending submissions.
-- `AdminCourses.jsx`: Express-backed course list with delete functionality (uses `course.title`).
-- `CourseForm.jsx`: Express-backed form for course creation/editing, fully matching the backend validation middleware.
+The admin registration page performs client-side email and invite-code checks, but submits `role: 'admin'`. The backend registration controller does not use a submitted role; it derives the role from `facultyKey` and otherwise defaults to `student`. Admin accounts can also be created by `backend/scripts/createAdmin.js`.
 
-## 8. Known limitations and inconsistencies
+## 8. Page and component responsibilities
 
-- **Volatile Storage:** Express data (Auth/Courses) is held in memory and will wipe if the server process is killed or Nodemon restarts.
-- **Backend Authorization:** Express does not verify user roles for course modifications; it relies entirely on the React `<ProtectedRoute>` to keep students out of the admin UI.
-- **Split Databases:** The frontend fetches courses and user sessions from Express, but still relies on `json-server` for enrollments and grading. As a result, relationships (like enrolling in a newly created Express course) work in the UI but exist across two different backend paradigms.
-- **Mock Roles:** Express currently registers everyone as a student. The `AuthContext` manually injects the `admin` role on the frontend during login if the user logged in via the `/admin/login` portal.
+### Context and service files
 
-## 9. Definition of done
+- `AuthContext.jsx`: Express registration, login, logout, and local-session restoration.
+- `CourseContext.jsx`: Express course listing and CRUD operations.
+- `EnrollmentContext.jsx`: Express enrollment retrieval/creation and Express learning-progress synchronization.
+- `SubmissionContext.jsx`: json-server assignment submission retrieval and grading updates.
+- `NotificationContext.jsx`: json-server notification retrieval and read-status updates.
+- `apiClient.js`: Express API client with JWT request interceptor.
+- `api.js`: json-server API client and mock authentication helpers.
+
+### Student pages
+
+- `Home.jsx`: landing page.
+- `Login.jsx` and `Register.jsx`: student authentication flows.
+- `Dashboard.jsx`: student overview.
+- `Courses.jsx`: course catalog backed by Express.
+- `CourseDetails.jsx`: course details and Express enrollment.
+- `CourseContent.jsx`, `CourseMaterials.jsx`, and `VideoPlayer.jsx`: learning content.
+- `MyCourses.jsx`: enrolled courses.
+- `Assignments.jsx`: student assignments and submissions.
+- `Notifications.jsx`: student notifications.
+- `Certificate.jsx`: course completion certificate.
+
+### Admin/faculty pages
+
+- `AdminLogin.jsx` and `AdminRegister.jsx`: faculty/admin authentication screens.
+- `AdminDashboard.jsx`: combines Express course data with json-server enrollment and submission data.
+- `AdminCourses.jsx`: Express-backed course list and deletion.
+- `CourseForm.jsx`: Express-backed course creation and editing.
+- `CourseRoster.jsx`: Express enrollment and learning-progress roster operations.
+- `AdminAssignments.jsx`: json-server submission review and grading.
+
+## 9. Current limitations and inconsistencies
+
+- **Hybrid persistence:** Users, courses, enrollments, and learning progress use MongoDB, while submissions and notifications still use json-server.
+- **Mock API port mismatch:** `mock-api/package.json` starts json-server on port `5002`, while `api.js` expects port `5000`. The mock server must be started explicitly on `5000` unless the package script is changed.
+- **Mixed course schemas in mock data:** `mock-api/db.json` contains both `courseName` and `title` records, while Express courses use `title`.
+- **Registration role behavior:** The backend ignores a submitted `role` and assigns `faculty` only when `facultyKey` matches `FACULTY_SECRET`; otherwise it assigns `student`.
+- **No enrollment/course foreign-key enforcement:** Enrollments are stored in json-server and refer to course IDs across the separate MongoDB and json-server systems.
+- **Remaining mock persistence:** The Express API does not currently expose submission, notification, or certificate persistence; those existing frontend features remain backed by json-server or local rendering.
+- **Frontend and backend authorization are separate layers:** The frontend protects navigation, while Express protects course mutation endpoints. Both are required for the intended UX and API behavior.
+- **Environment loading requirement:** The backend depends on MongoDB and JWT environment configuration. Local startup requires a functioning MongoDB instance and valid environment variables.
+
+## 10. Definition of done
 
 For a normal feature or bug fix:
 
-- The owning component/context/service is changed.
-- If it is Auth or Course related, it uses `apiClient.js` (Port 5005).
-- If it is Enrollment/Submission related, it uses `api.js` (Port 5000).
-- `npm run lint` and `npm run build` pass.
-- Manual API-dependent behavior is checked with Express running on `5005` and json-server running on `5000`.
-- Related data-contract or persistence changes are reflected in this document.
+- Change the owning component, context, service, controller, route, model, or middleware.
+- Use `apiClient.js` and the Express API for authentication and course behavior.
+- Use `apiClient.js` and Express/MongoDB for enrollment and learning progress.
+- Use `api.js` and json-server for submissions, notifications, and existing mock-data behavior.
+- Preserve the current role and route protections.
+- Run `npm run lint` and `npm run build` from `academiax-frontend` when frontend code changes.
+- Check API-dependent behavior with MongoDB, Express on `5005`, and json-server on `5000` when the affected feature requires them.
+- Update this document when architecture, routes, data contracts, persistence, ports, or required environment variables change.

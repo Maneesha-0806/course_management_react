@@ -1,8 +1,8 @@
-import { useState, useContext } from 'react';
+import { useState } from 'react';
 import { useParams, Link as RouterLink, useNavigate } from 'react-router-dom';
 import { useCourses } from '../context/CourseContext';
-import { useEnrollments } from '../context/EnrollmentContext';
-import { AuthContext } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
+import apiClient from '../services/apiClient';
 import { 
   Box, Heading, Text, Badge, Button, Flex, 
   VStack, Spinner, Divider, Card, CardBody 
@@ -14,8 +14,7 @@ const CourseDetails = () => {
 
   // Pull in our global contexts
   const { courses = [], loading, error } = useCourses() || {};
-  const { enrollInCourse } = useEnrollments();
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
 
   const safeCourses = Array.isArray(courses) ? courses : [];
 
@@ -38,7 +37,7 @@ const CourseDetails = () => {
     );
   }
 
-  const course = safeCourses.find((c) => String(c.id) === String(id));
+  const course = safeCourses.find((c) => String(c._id || c.id) === String(id));
 
   if (!course) {
     return (
@@ -67,15 +66,13 @@ const CourseDetails = () => {
 
     setIsEnrolling(true);
     try {
-      const result = await enrollInCourse(course.id);
-      if (result) {
-        navigate(`/enrollment-success?id=${encodeURIComponent(course.id)}`);
-      } else {
-        alert("This course is already in your learning plan.");
-      }
+      const courseId = course._id || course.id;
+      const response = await apiClient.post("/enrollments", { courseId });
+      alert(response.data.message || "Enrollment successful!");
+      navigate(`/enrollment-success?id=${encodeURIComponent(courseId)}`);
     } catch (err) {
       console.error("Enrollment failed:", err);
-      alert("Unable to complete enrollment. Please try again.");
+      alert(err.response?.data?.message || "Unable to enroll in this course");
     } finally {
       setIsEnrolling(false);
     }
@@ -158,16 +155,18 @@ const CourseDetails = () => {
                 <Divider />
                 
                 {/* The updated button with the onClick handler and loading state */}
-                <Button 
-                  onClick={handleEnroll}
-                  isLoading={isEnrolling}
-                  loadingText="Enrolling..."
-                  colorScheme="blue" 
-                  size="lg" 
-                  width="full"
-                >
-                  Enroll Now
-                </Button>
+                {user?.role === 'student' && (
+                  <Button
+                    onClick={handleEnroll}
+                    isLoading={isEnrolling}
+                    loadingText="Enrolling..."
+                    colorScheme="blue"
+                    size="lg"
+                    width="full"
+                  >
+                    Enroll Now
+                  </Button>
+                )}
               </VStack>
             </CardBody>
           </Card>

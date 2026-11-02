@@ -27,8 +27,10 @@ const VideoPlayer = () => {
   }
 
   // 2. Find the course and verify the user is actually enrolled
-  const course = courses.find((c) => c.id === courseId || c.id === parseInt(courseId));
-  const enrollment = enrollments.find((e) => e.courseId === courseId || e.courseId === parseInt(courseId));
+  const course = courses.find((c) => String(c._id || c.id) === String(courseId));
+  const enrollment = enrollments.find((e) => (
+    String(e.course?._id || e.course?.id || e.course) === String(courseId)
+  ));
 
   if (!course || !enrollment) {
     return (
@@ -50,7 +52,7 @@ const VideoPlayer = () => {
       <Box p={10} textAlign="center">
         <Heading size="lg" mb={4}>Module Not Found</Heading>
         <Text color="gray.500" mb={6}>This course does not contain the requested module.</Text>
-        <Button as={RouterLink} to={`/learning/${course.id}`} colorScheme="blue">Back to Roadmap</Button>
+        <Button as={RouterLink} to={`/learning/${course._id || course.id}`} colorScheme="blue">Back to Roadmap</Button>
       </Box>
     );
   }
@@ -64,21 +66,21 @@ const VideoPlayer = () => {
     
     // Calculate how much percentage one module is worth
     const totalModules = modules.length || 1;
-    const progressIncrement = Math.round(100 / totalModules);
-    
-    // Add the increment, but cap progress at exactly 100%
-    const newProgress = Math.min(Number(enrollment.progress) + progressIncrement, 100);
+    // Advance one module, but cap progress at exactly 100%
+    const completedLessons = Math.min(
+      Math.ceil((Number(enrollment.progress) / 100) * totalModules) + 1,
+      totalModules
+    );
 
-    // Send the PUT request to db.json
-    await updateEnrollmentProgress(enrollment.id, newProgress);
+    await updateEnrollmentProgress(courseId, completedLessons, totalModules);
     
     setIsCompleting(false);
-    navigate(`/learning/${course.id}`); // Send student back to the roadmap
+    navigate(`/learning/${course._id || course.id}`);
   };
 
   return (
     <Box maxW="container.lg" mx="auto" py={10} px={4}>
-      <Button as={RouterLink} to={`/learning/${course.id}`} variant="link" colorScheme="blue" mb={6}>
+      <Button as={RouterLink} to={`/learning/${course._id || course.id}`} variant="link" colorScheme="blue" mb={6}>
         &larr; Back to {course.title || course.courseName}
       </Button>
 

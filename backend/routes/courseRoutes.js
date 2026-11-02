@@ -1,13 +1,16 @@
 const express = require("express");
-const { getCourses, getCourse, addCourse, editCourse, removeCourse } = require("../controllers/courseController");
-const validateCourse = require("../middleware/courseValidation");
-const { authenticateToken } = require("../middleware/authMiddleware");
 const router = express.Router();
+const courseController = require("../controllers/courseController");
+const { authenticateToken } = require("../middleware/authMiddleware");
+const authorizeRoles = require("../middleware/roleMiddleware");
+const validateCourse = require("../middleware/courseValidation");
 
-router.get("/", getCourses);
-router.get("/:id", authenticateToken, getCourse);
-router.post("/", authenticateToken, validateCourse, addCourse);
-router.put("/:id", authenticateToken, editCourse);
-router.delete("/:id", authenticateToken, removeCourse);
+router.get("/", courseController.getCourses);
+router.get("/:id", courseController.getCourseById);
+
+// Admin and Faculty can modify courses
+router.post("/", authenticateToken, authorizeRoles("admin", "faculty"), validateCourse, courseController.createCourse);
+router.put("/:id", authenticateToken, authorizeRoles("admin", "faculty"), validateCourse, courseController.updateCourse);
+router.delete("/:id", authenticateToken, authorizeRoles("admin", "faculty"), courseController.deleteCourse);
 
 module.exports = router;

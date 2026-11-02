@@ -49,6 +49,9 @@ const Navbar = () => {
                 <Button as={RouterLink} to="/my-courses" variant="ghost" color="white" _hover={{ bg: 'whiteAlpha.200' }}>
                   My Courses
                 </Button>
+                <Button as={RouterLink} to="/progress" variant="ghost" color="white" _hover={{ bg: 'whiteAlpha.200' }}>
+                  Progress
+                </Button>
               </>
             )}
 
@@ -81,6 +84,7 @@ const Navbar = () => {
             {user?.role === 'student' && <>
               <MenuItem as={RouterLink} to="/dashboard">Dashboard</MenuItem>
               <MenuItem as={RouterLink} to="/my-courses">My Courses</MenuItem>
+              <MenuItem as={RouterLink} to="/progress">Progress</MenuItem>
             </>}
             {user?.role === 'admin' && <>
               <MenuItem as={RouterLink} to="/admin/dashboard">Admin Dashboard</MenuItem>

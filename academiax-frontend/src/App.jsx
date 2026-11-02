@@ -31,6 +31,7 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import ProtectedRoute from './components/ProtectedRoute';
 import NotFound from './pages/NotFound';
+import MyLearningProgress from './components/MyLearningProgress';
 
 function App() {
   return (
@@ -62,6 +63,7 @@ function App() {
           <Route path="/materials" element={<ProtectedRoute requiredRole="student"><CourseMaterials /></ProtectedRoute>} />
           <Route path="/learning/:courseId/video/:moduleId" element={<ProtectedRoute requiredRole="student"><VideoPlayer /></ProtectedRoute>} />
           <Route path="/my-courses" element={<ProtectedRoute requiredRole="student"><MyCourses /></ProtectedRoute>} />
+          <Route path="/progress" element={<ProtectedRoute requiredRole="student"><MyLearningProgress /></ProtectedRoute>} />
           <Route path="/assignments" element={<ProtectedRoute requiredRole="student"><Assignments /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute requiredRole="student"><Notifications /></ProtectedRoute>} />
           <Route path="/certificate/:courseId" element={<ProtectedRoute requiredRole="student"><Certificate /></ProtectedRoute>} />

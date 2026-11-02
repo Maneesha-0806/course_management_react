@@ -32,7 +32,9 @@ const Assignments = () => {
 
   // Generate the list of courses the student is enrolled in for the dropdown
   const enrolledCourses = enrollments
-    .map(enr => courses.find(c => c.id === enr.courseId))
+    .map((enrollment) => enrollment.course || courses.find(
+      (course) => String(course._id || course.id) === String(enrollment.course)
+    ))
     .filter(Boolean);
 
   const handleSubmit = async (e) => {
@@ -98,7 +100,7 @@ const Assignments = () => {
                         onChange={(e) => setSelectedCourseName(e.target.value)}
                       >
                         {enrolledCourses.map((course) => (
-                          <option key={course.id} value={course.title || course.courseName}>
+                          <option key={course._id || course.id} value={course.title || course.courseName}>
                             {course.title || course.courseName}
                           </option>
                         ))}

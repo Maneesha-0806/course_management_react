@@ -25,8 +25,10 @@ const Certificate = () => {
   }
 
   // 1. Look up the course and enrollment data
-  const course = courses.find((c) => c.id === courseId || c.id === parseInt(courseId));
-  const enrollment = enrollments.find((e) => e.courseId === courseId || e.courseId === parseInt(courseId));
+  const course = courses.find((c) => String(c._id || c.id) === String(courseId));
+  const enrollment = enrollments.find((e) => (
+    String(e.course?._id || e.course?.id || e.course) === String(courseId)
+  ));
 
   // 2. Security Guard: Check if the enrollment exists
   if (!course || !enrollment) {
@@ -40,12 +42,12 @@ const Certificate = () => {
   }
 
   // 3. Security Guard: Check if progress is actually 100%
-  if (enrollment.progress < 100) {
+  if (Number(enrollment.progress) < 100) {
     return (
       <Box p={10} textAlign="center">
         <Heading size="lg" mb={4}>Certificate Not Available</Heading>
         <Text color="gray.500" mb={6}>You must complete 100% of the course modules to earn your certificate.</Text>
-        <Button as={RouterLink} to={`/learning/${course.id}`} colorScheme="teal">
+        <Button as={RouterLink} to={`/learning/${course._id || course.id}`} colorScheme="teal">
           Continue Learning
         </Button>
       </Box>

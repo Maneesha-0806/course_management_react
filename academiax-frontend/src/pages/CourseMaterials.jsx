@@ -1,5 +1,6 @@
 import { useSearchParams, Link } from 'react-router-dom';
 import { useEnrollments } from '../context/EnrollmentContext';
+import { useCourses } from '../context/CourseContext';
 import { Button, Container, Heading, List, ListItem, Text, Flex } from '@chakra-ui/react';
 
 const courseMaterials = {
@@ -16,11 +17,19 @@ const courseMaterials = {
 const CourseMaterials = () => {
   const [searchParams] = useSearchParams();
   const courseId = searchParams.get('course');
-  const course = courseMaterials[courseId];
   const { enrollments, loading } = useEnrollments();
-  const isEnrolled = enrollments.some((enrollment) => String(enrollment.courseId) === String(courseId));
+  const { courses = [], loading: coursesLoading } = useCourses() || {};
+  const courseRecord = courses.find((item) => String(item._id || item.id) === String(courseId));
+  const staticMaterials = courseMaterials[courseId];
+  const course = staticMaterials || (courseRecord && {
+    title: courseRecord.title || courseRecord.courseName,
+    materials: ['Course overview', 'Learning roadmap', 'Practice exercises']
+  });
+  const isEnrolled = enrollments.some((enrollment) => (
+    String(enrollment.course?._id || enrollment.course?.id || enrollment.course) === String(courseId)
+  ));
 
-  if (loading) {
+  if (loading || coursesLoading) {
     return <Container maxW="container.md" py={16} textAlign="center"><Text>Loading materials...</Text></Container>;
   }
 

@@ -32,8 +32,8 @@ function Courses() {
         <Grid templateColumns={{ base: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }} gap={6}>
           {courses.map((course) => (
             <CourseCard
-              key={course.id}
-              id={course.id}
+              key={course._id || course.id}
+              id={course._id || course.id}
               title={course.title || course.courseName} // Fallback to handle both schemas
               description={course.description || course.overview}
               category={course.category}

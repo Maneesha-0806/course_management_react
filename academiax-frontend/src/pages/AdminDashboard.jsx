@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useCourses } from '../context/CourseContext';
 import { useSubmissions } from '../context/SubmissionContext';
-import api from '../services/api';
+import apiClient from '../services/apiClient';
 import { 
   Box, Grid, Heading, Text, Card, CardBody, 
   Stat, StatLabel, StatNumber, Flex, Spinner, 
@@ -23,8 +23,8 @@ const AdminDashboard = () => {
 
     const fetchAllEnrollments = async () => {
       try {
-        const response = await api.get('/enrollments');
-        const enrollments = Array.isArray(response.data) ? response.data : [];
+        const response = await apiClient.get('/enrollments');
+        const enrollments = response.data.enrollments || [];
 
         if (isMounted) {
           setTotalEnrollments(enrollments.length);

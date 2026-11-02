@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect } from "react";
-import api from "../services/api";
+import apiClient from "../services/apiClient";
 import { AuthContext } from "./AuthContext";
 
 const EnrollmentContext = createContext(null);
@@ -21,12 +21,28 @@ export function EnrollmentProvider({ children }) {
     }
   }, [user]);
 
-  async function fetchUserEnrollments(userId) {
+  async function fetchUserEnrollments() {
     try {
       setLoading(true);
-      // Queries json-server for enrollments matching the user's ID
-      const response = await api.get('/enrollments', { params: { userId } });
-      setEnrollments(response.data.filter((enrollment) => String(enrollment.userId) === String(userId)));
+      const [enrollmentsResponse, progressResponse] = await Promise.all([
+        apiClient.get("/enrollments/my-courses"),
+        apiClient.get("/progress/my-progress")
+      ]);
+      const progressByCourse = new Map(
+        (progressResponse.data.progress || []).map((item) => [
+          String(item.course?._id || item.course),
+          item
+        ])
+      );
+      setEnrollments((enrollmentsResponse.data.enrollments || []).map((enrollment) => {
+        const courseId = String(enrollment.course?._id || enrollment.course);
+        const progress = progressByCourse.get(courseId);
+        return {
+          ...enrollment,
+          progress: progress?.progressPercentage || 0,
+          progressRecord: progress || null
+        };
+      }));
     } catch (error) {
       console.error("Failed to fetch enrollments:", error);
     } finally {
@@ -38,38 +54,35 @@ export function EnrollmentProvider({ children }) {
   async function enrollInCourse(courseId) {
     if (!user || user.role !== 'student') return null;
 
-    const existingEnrollment = enrollments.find(
-      (enrollment) => String(enrollment.courseId) === String(courseId)
-    );
+    const existingEnrollment = enrollments.find((enrollment) => (
+      String(enrollment.course?._id || enrollment.course?.id) === String(courseId)
+    ));
     if (existingEnrollment) return existingEnrollment;
-    
-    const newEnrollment = {
-      userId: user.id,
-      courseId: courseId,
-      progress: 0,
-      status: "Ongoing"
-    };
 
-    const response = await api.post("/enrollments", newEnrollment);
-    setEnrollments((prev) => [...prev, response.data]);
-    return response.data;
+    const response = await apiClient.post("/enrollments", { courseId });
+    setEnrollments((prev) => [...prev, response.data.enrollment]);
+    return response.data.enrollment;
   }
 
-  async function updateEnrollmentProgress(enrollmentId, newProgress) {
+  async function updateEnrollmentProgress(courseId, completedLessons, totalLessons) {
     try {
-      const enrollment = enrollments.find((e) => e.id === enrollmentId);
-      if (!enrollment) return;
-
-      // If progress reaches 100, automatically mark the status as Completed
-      const status = newProgress >= 100 ? "Completed" : "Ongoing";
-      const updatedEnrollment = { ...enrollment, progress: newProgress, status };
-
-      const response = await api.put(`/enrollments/${enrollmentId}`, updatedEnrollment);
-      
-      // Update global React state with the returned API data
-      setEnrollments((prev) => 
-        prev.map((e) => (e.id === enrollmentId ? response.data : e))
-      );
+      const response = await apiClient.put("/progress", {
+        courseId,
+        completedLessons,
+        totalLessons
+      });
+      const progress = response.data.progress;
+      setEnrollments((prev) => prev.map((enrollment) => (
+        String(enrollment.course?._id || enrollment.course) === String(courseId)
+          ? {
+              ...enrollment,
+              progress: progress.progressPercentage,
+              progressRecord: progress,
+              status: progress.progressPercentage === 100 ? "completed" : enrollment.status
+            }
+          : enrollment
+      )));
+      return progress;
     } catch (error) {
       console.error("Failed to update progress:", error);
     }

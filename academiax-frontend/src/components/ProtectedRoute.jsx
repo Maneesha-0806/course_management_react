@@ -6,14 +6,33 @@ import { AuthContext } from '../context/AuthContext';
 const ProtectedRoute = ({ children, requiredRole }) => {
   const { user, isInitializing } = useContext(AuthContext);
 
-  if (isInitializing) return <Center minH="50vh"><VStack><Spinner color="brand.300" size="lg" /><Text color="gray.400">Checking your session...</Text></VStack></Center>;
-
-  if (!user || !user.role) {
-    return <Navigate to={requiredRole === 'admin' ? '/admin/login' : '/login'} replace />;
+  if (isInitializing) {
+    return (
+      <Center minH="50vh">
+        <VStack>
+          <Spinner color="brand.300" size="lg" />
+          <Text color="gray.400">Checking your session...</Text>
+        </VStack>
+      </Center>
+    );
   }
 
-  if (requiredRole && user.role !== requiredRole) {
-    return <Navigate to={user.role === 'admin' ? '/admin/dashboard' : '/dashboard'} replace />;
+  const isStaffRoute = requiredRole === 'admin' || requiredRole === 'faculty';
+
+  if (!user || !user.role) {
+    return <Navigate to={isStaffRoute ? '/admin/login' : '/login'} replace />;
+  }
+
+  const isUserStaff = user.role === 'admin' || user.role === 'faculty';
+
+  // Allow both 'admin' and 'faculty' into routes marked requiredRole="admin"
+  const hasPermission =
+    !requiredRole ||
+    user.role === requiredRole ||
+    (requiredRole === 'admin' && isUserStaff);
+
+  if (!hasPermission) {
+    return <Navigate to={isUserStaff ? '/admin/dashboard' : '/dashboard'} replace />;
   }
 
   return children;
