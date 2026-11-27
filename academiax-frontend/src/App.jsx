@@ -32,6 +32,7 @@ import ResetPassword from './pages/ResetPassword';
 import ProtectedRoute from './components/ProtectedRoute';
 import NotFound from './pages/NotFound';
 import MyLearningProgress from './components/MyLearningProgress';
+import Chat from './components/Chat';
 
 function App() {
   return (
@@ -66,6 +67,7 @@ function App() {
           <Route path="/progress" element={<ProtectedRoute requiredRole="student"><MyLearningProgress /></ProtectedRoute>} />
           <Route path="/assignments" element={<ProtectedRoute requiredRole="student"><Assignments /></ProtectedRoute>} />
           <Route path="/notifications" element={<ProtectedRoute requiredRole="student"><Notifications /></ProtectedRoute>} />
+          <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
           <Route path="/certificate/:courseId" element={<ProtectedRoute requiredRole="student"><Certificate /></ProtectedRoute>} />
 
           {/* =======================

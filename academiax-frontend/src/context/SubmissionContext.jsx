@@ -1,8 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 /* eslint-disable react-hooks/set-state-in-effect */
-/* eslint-disable react-hooks/immutability */
-import { createContext, useContext, useState, useEffect } from 'react';
-import api from '../services/api';
+import { createContext, useContext, useEffect, useState } from 'react';
+import apiClient from '../services/apiClient';
 import { AuthContext } from './AuthContext';
 
 const SubmissionContext = createContext(null);
@@ -13,84 +12,67 @@ export const SubmissionProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Fetch the correct submissions based on the logged-in user's role
   useEffect(() => {
-    if (user) {
-      if (user.role === 'student') {
-        // Note: Our db.json tracks students by their string name for submissions
-        fetchStudentSubmissions(user.name);
-      } else if (user.role === 'admin') {
-        fetchAllSubmissions();
-      }
-    } else {
+    if (!user) {
       setSubmissions([]);
       setLoading(false);
+      return;
     }
+
+    const fetchSubmissions = async () => {
+      try {
+        setLoading(true);
+        const endpoint = user.role === 'student' ? '/submissions/my-submissions' : '/submissions';
+        const response = await apiClient.get(endpoint);
+        setSubmissions(response.data.submissions || []);
+        setError('');
+      } catch (requestError) {
+        console.error('Failed to fetch submissions:', requestError);
+        setError('Unable to load submissions.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSubmissions();
   }, [user]);
 
-  const fetchStudentSubmissions = async (studentName) => {
+  const addSubmission = async ({ courseId, assignmentTitle, content }) => {
     try {
-      setLoading(true);
-      const response = await api.get(`/submissions?student=${studentName}`);
-      setSubmissions(response.data);
-      setError('');
-    } catch (error) {
-      console.error("Failed to fetch student submissions:", error);
-      setError('Unable to load your submissions.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const fetchAllSubmissions = async () => {
-    try {
-      setLoading(true);
-      const response = await api.get('/submissions');
-      setSubmissions(response.data);
-      setError('');
-    } catch (error) {
-      console.error("Failed to fetch all submissions:", error);
-      setError('Unable to load submissions.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const addSubmission = async (newSubmission) => {
-    try {
-      const response = await api.post('/submissions', newSubmission);
-      setSubmissions((prev) => [...prev, response.data]);
+      const response = await apiClient.post('/submissions', {
+        courseId,
+        assignmentTitle,
+        content
+      });
+      setSubmissions((previous) => [response.data.submission, ...previous]);
       return { success: true };
-    } catch (error) {
-      console.error("Failed to add submission:", error);
-      return { success: false, message: "Unable to submit assignment." };
+    } catch (requestError) {
+      console.error('Failed to add submission:', requestError);
+      return {
+        success: false,
+        message: requestError.response?.data?.message || 'Unable to submit assignment.'
+      };
     }
   };
 
-  // We will use this function in the next phase for AdminAssignments.jsx
-  const gradeSubmission = async (id, updatedData) => {
+  const gradeSubmission = async (id, { grade, feedback }) => {
     try {
-      const response = await api.put(`/submissions/${id}`, updatedData);
-      setSubmissions((prev) =>
-        prev.map((sub) => (sub.id === id ? response.data : sub))
-      );
+      const response = await apiClient.patch(`/submissions/${id}/grade`, { grade, feedback });
+      setSubmissions((previous) => previous.map((submission) => (
+        submission._id === id ? response.data.submission : submission
+      )));
       return { success: true };
-    } catch (error) {
-      console.error("Failed to grade submission:", error);
-      return { success: false };
+    } catch (requestError) {
+      console.error('Failed to grade submission:', requestError);
+      return {
+        success: false,
+        message: requestError.response?.data?.message || 'Unable to grade submission.'
+      };
     }
   };
 
   return (
-    <SubmissionContext.Provider 
-      value={{ 
-        submissions, 
-        loading,
-        error,
-        addSubmission, 
-        gradeSubmission 
-      }}
-    >
+    <SubmissionContext.Provider value={{ submissions, loading, error, addSubmission, gradeSubmission }}>
       {children}
     </SubmissionContext.Provider>
   );

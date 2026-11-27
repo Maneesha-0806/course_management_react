@@ -8,8 +8,8 @@ function validateRegistration(req, res, next) {
   if (!name.trim() || !department.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return res.status(400).json({ message: "Enter a valid name, email, and department" });
   }
-  if (password.length < 8 || password.length > 72) {
-    return res.status(400).json({ message: "Password must be between 8 and 72 characters" });
+  if (password.length < 12 || password.length > 72) {
+    return res.status(400).json({ message: "Password must be between 12 and 72 characters" });
   }
   next();
 }

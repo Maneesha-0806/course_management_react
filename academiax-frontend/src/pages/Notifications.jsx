@@ -18,10 +18,10 @@ const Notifications = () => {
 
   // Sort notifications so Unread items appear first, then newest first
   const sortedNotifications = [...notifications].sort((a, b) => {
-    if (a.isRead === b.isRead) {
-      return new Date(b.date) - new Date(a.date);
+    if (Boolean(a.readAt) === Boolean(b.readAt)) {
+      return new Date(b.createdAt) - new Date(a.createdAt);
     }
-    return a.isRead ? 1 : -1;
+    return a.readAt ? 1 : -1;
   });
 
   return (
@@ -34,38 +34,38 @@ const Notifications = () => {
         {sortedNotifications.length > 0 ? (
           sortedNotifications.map((notif) => (
             <Card 
-              key={notif.id} 
+              key={notif._id}
               shadow="sm" 
               borderLeft="4px solid" 
-              borderColor={notif.isRead ? "gray.300" : "blue.500"}
-              bg={notif.isRead ? "white" : "blue.50"}
+              borderColor={notif.readAt ? "gray.300" : "blue.500"}
+              bg={notif.readAt ? "white" : "blue.50"}
               transition="all 0.2s"
             >
               <CardBody>
                 <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
                   <Box flex="1">
                     <Flex align="center" mb={2}>
-                      {!notif.isRead && (
+                      {!notif.readAt && (
                         <Badge colorScheme="blue" mr={2}>New</Badge>
                       )}
                       <Text fontSize="sm" color="gray.500">
-                        {new Date(notif.date).toLocaleDateString('en-US', {
+                        {new Date(notif.createdAt).toLocaleDateString('en-US', {
                           month: 'short', day: 'numeric', year: 'numeric'
                         })}
                       </Text>
                     </Flex>
                     
-                    <Text fontWeight={notif.isRead ? "normal" : "bold"} color="gray.800">
+                    <Text fontWeight={notif.readAt ? "normal" : "bold"} color="gray.800">
                       {notif.message}
                     </Text>
                   </Box>
                   
-                  {!notif.isRead && (
+                  {!notif.readAt && (
                     <Button 
                       size="sm" 
                       colorScheme="blue" 
                       variant="outline"
-                      onClick={() => markAsRead(notif.id)}
+                      onClick={() => markAsRead(notif._id)}
                     >
                       Mark as Read
                     </Button>

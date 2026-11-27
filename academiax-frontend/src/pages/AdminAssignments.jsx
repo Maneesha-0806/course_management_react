@@ -53,14 +53,10 @@ const AdminAssignments = () => {
 
     setIsSaving(true);
 
-    const updatedData = {
-      ...selectedSubmission,
+    const result = await gradeSubmission(selectedSubmission._id, {
       grade: trimmedGrade,
-      feedback: trimmedFeedback,
-      status: "Graded"
-    };
-
-    const result = await gradeSubmission(selectedSubmission.id, updatedData);
+      feedback: trimmedFeedback
+    });
 
     setIsSaving(false);
     if (result.success) {
@@ -95,12 +91,14 @@ const AdminAssignments = () => {
                 .slice()
                 .reverse()
                 .map((sub) => (
-                  <Tr key={sub.id || `${sub.student}-${sub.assignmentTitle}-${sub.date}`}>
-                    <Td fontWeight="bold">{sub.student || 'Unknown student'}</Td>
-                    <Td>{sub.course || 'Unassigned course'}</Td>
+                  <Tr key={sub._id}>
+                    <Td fontWeight="bold">{sub.student?.name || 'Unknown student'}</Td>
+                    <Td>{sub.course?.title || 'Unassigned course'}</Td>
                     <Td>
                       <Text fontWeight="medium">{sub.assignmentTitle || 'Untitled assignment'}</Text>
-                      <Text fontSize="xs" color="gray.500">Submitted: {sub.date || 'Date unavailable'}</Text>
+                      <Text fontSize="xs" color="gray.500">
+                        Submitted: {sub.createdAt ? new Date(sub.createdAt).toLocaleDateString() : 'Date unavailable'}
+                      </Text>
                     </Td>
                     <Td>
                       <Badge colorScheme={sub.status === 'Graded' ? 'green' : 'yellow'}>

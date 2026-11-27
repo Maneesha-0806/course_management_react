@@ -1,5 +1,4 @@
-import { useState, useContext } from 'react';
-import { AuthContext } from '../context/AuthContext';
+import { useState } from 'react';
 import { useEnrollments } from '../context/EnrollmentContext';
 import { useCourses } from '../context/CourseContext';
 import { useSubmissions } from '../context/SubmissionContext';
@@ -10,13 +9,12 @@ import {
 } from '@chakra-ui/react';
 
 const Assignments = () => {
-  const { user } = useContext(AuthContext);
   const { enrollments, loading: enrollmentsLoading } = useEnrollments();
   const { courses, loading: coursesLoading } = useCourses();
   const { submissions, loading: submissionsLoading, error: submissionsError, addSubmission } = useSubmissions();
 
   // Form State
-  const [selectedCourseName, setSelectedCourseName] = useState("");
+  const [selectedCourseId, setSelectedCourseId] = useState("");
   const [assignmentTitle, setAssignmentTitle] = useState("");
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,20 +39,10 @@ const Assignments = () => {
     e.preventDefault();
     setIsSubmitting(true);
 
-    // Format date to match db.json schema (e.g., "Oct 14, 2026")
-    const formattedDate = new Date().toLocaleDateString('en-US', {
-      month: 'short', day: 'numeric', year: 'numeric'
-    });
-
     const newSubmission = {
-      student: user.name,
-      course: selectedCourseName,
+      courseId: selectedCourseId,
       assignmentTitle,
-      date: formattedDate,
-      status: "Pending",
-      content,
-      grade: "",
-      feedback: ""
+      content
     };
 
     const result = await addSubmission(newSubmission);
@@ -62,7 +50,7 @@ const Assignments = () => {
     if (result.success) {
       alert("Assignment submitted successfully!");
       // Reset form
-      setSelectedCourseName("");
+      setSelectedCourseId("");
       setAssignmentTitle("");
       setContent("");
     } else {
@@ -96,11 +84,11 @@ const Assignments = () => {
                       <FormLabel>Select Course</FormLabel>
                       <Select 
                         placeholder="Choose a course" 
-                        value={selectedCourseName} 
-                        onChange={(e) => setSelectedCourseName(e.target.value)}
+                        value={selectedCourseId}
+                        onChange={(e) => setSelectedCourseId(e.target.value)}
                       >
                         {enrolledCourses.map((course) => (
-                          <option key={course._id || course.id} value={course.title || course.courseName}>
+                          <option key={course._id || course.id} value={course._id}>
                             {course.title || course.courseName}
                           </option>
                         ))}
@@ -149,17 +137,19 @@ const Assignments = () => {
           <VStack spacing={4} align="stretch">
             {submissions.length > 0 ? (
               submissions.slice().reverse().map((sub) => (
-                <Card key={sub.id} shadow="sm" variant="outline">
+                <Card key={sub._id} shadow="sm" variant="outline">
                   <CardBody>
                     <Flex justify="space-between" align="center" mb={2}>
                       <Badge colorScheme={sub.status === 'Graded' ? 'green' : 'yellow'}>
                         {sub.status}
                       </Badge>
-                      <Text fontSize="sm" color="gray.500">{sub.date}</Text>
+                      <Text fontSize="sm" color="gray.500">
+                        {new Date(sub.createdAt).toLocaleDateString()}
+                      </Text>
                     </Flex>
                     
                     <Heading size="sm" mb={1}>{sub.assignmentTitle}</Heading>
-                    <Text fontSize="sm" color="gray.600" mb={3}>{sub.course}</Text>
+                    <Text fontSize="sm" color="gray.600" mb={3}>{sub.course?.title || 'Course unavailable'}</Text>
                     
                     {sub.status === 'Graded' && (
                       <Box bg="gray.50" p={3} borderRadius="md" mt={2}>

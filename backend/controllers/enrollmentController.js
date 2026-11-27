@@ -34,6 +34,15 @@ async function enrollCourse(req, res, next) {
     });
 
     if (existingEnrollment) {
+      if (existingEnrollment.status === "withdrawn") {
+        existingEnrollment.status = "active";
+        existingEnrollment.enrolledAt = new Date();
+        await existingEnrollment.save();
+        return res.status(200).json({
+          message: "Course enrollment restored",
+          enrollment: existingEnrollment
+        });
+      }
       return res.status(409).json({
         message: "Already enrolled in this course"
       });
@@ -116,7 +125,11 @@ async function removeEnrollment(req, res, next) {
       return res.status(400).json({ message: "Invalid enrollment ID" });
     }
 
-    const enrollment = await Enrollment.findByIdAndDelete(req.params.enrollmentId);
+    const enrollment = await Enrollment.findByIdAndUpdate(
+      req.params.enrollmentId,
+      { status: "withdrawn" },
+      { new: true }
+    );
     if (!enrollment) {
       return res.status(404).json({ message: "Enrollment not found" });
     }
@@ -144,10 +157,14 @@ async function unenrollCourse(req, res, next) {
       });
     }
 
-    const enrollment = await Enrollment.findOneAndDelete({
+    const enrollment = await Enrollment.findOneAndUpdate(
+      {
       student: studentId,
       course: courseId
-    });
+      },
+      { status: "withdrawn" },
+      { new: true }
+    );
 
     if (!enrollment) {
       return res.status(404).json({
@@ -156,7 +173,8 @@ async function unenrollCourse(req, res, next) {
     }
 
     return res.status(200).json({
-      message: "Successfully unenrolled from course"
+      message: "Successfully unenrolled from course",
+      enrollment
     });
   } catch (error) {
     next(error);

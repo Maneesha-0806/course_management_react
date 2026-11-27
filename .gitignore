@@ -1,1 +1,4 @@
 **/.env
+**/node_modules/
+academiax-frontend/dist/
+npm-debug.log*
