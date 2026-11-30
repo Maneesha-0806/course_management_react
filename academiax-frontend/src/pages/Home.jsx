@@ -1,24 +1,32 @@
 import { Link } from 'react-router-dom';
-import { Box, Button, Container, Heading, SimpleGrid, Stack, Text } from '@chakra-ui/react';
 
-const Home = () => {
-  return (
-    <Container maxW="container.xl" py={{ base: 10, md: 16 }}>
-      <Box bg="gray.800" borderWidth="1px" borderColor="whiteAlpha.200" rounded="lg" p={{ base: 8, md: 16 }} textAlign="center" shadow="lg">
-        <Heading size={{ base: 'xl', md: '2xl' }} color="brand.300">Welcome to AcademiaX</Heading>
-        <Text fontSize="lg" color="gray.400" mt={4}>Your ultimate course management and learning platform.</Text>
-        <Stack direction={{ base: 'column', sm: 'row' }} justify="center" mt={8} spacing={4}>
-          <Button as={Link} to="/courses" size="lg">Browse Courses</Button>
-          <Button as={Link} to="/register" variant="outline" size="lg">Join Now</Button>
-        </Stack>
-      </Box>
-      <SimpleGrid columns={{ base: 1, md: 3 }} spacing={8} textAlign="center" mt={16}>
-        <Box><Heading size="md">Learn Anywhere</Heading><Text color="gray.400" mt={2}>Access your materials on any device.</Text></Box>
-        <Box><Heading size="md">Expert Faculty</Heading><Text color="gray.400" mt={2}>Learn from the best in the industry.</Text></Box>
-        <Box><Heading size="md">Track Progress</Heading><Text color="gray.400" mt={2}>Monitor your academic journey effortlessly.</Text></Box>
-      </SimpleGrid>
-    </Container>
-  );
-};
+const Home = () => (
+  <main className="container container--xl page">
+    <section className="hero">
+      <h1>Welcome to AcademiaX</h1>
+      <p className="page-subtitle" style={{ fontSize: '1.15rem', marginTop: '1rem' }}>
+        Your course management and learning platform.
+      </p>
+      <div className="row row--wrap" style={{ justifyContent: 'center', marginTop: '2rem' }}>
+        <Link className="button button--large" to="/courses">Browse Courses</Link>
+        <Link className="button button--outline button--large" to="/register">Join Now</Link>
+      </div>
+    </section>
+    <section className="feature-grid" aria-label="Platform features">
+      <article>
+        <h2>Learn Anywhere</h2>
+        <p className="text-muted">Access your materials on any device.</p>
+      </article>
+      <article>
+        <h2>Expert Faculty</h2>
+        <p className="text-muted">Learn from the best in the industry.</p>
+      </article>
+      <article>
+        <h2>Track Progress</h2>
+        <p className="text-muted">Monitor your academic journey effortlessly.</p>
+      </article>
+    </section>
+  </main>
+);
 
 export default Home;

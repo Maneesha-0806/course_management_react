@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, Link as RouterLink } from 'react-router-dom';
-import { Box, Button, FormControl, FormLabel, Input, Heading, Text, VStack, Link, Alert, AlertIcon } from '@chakra-ui/react';
 import { useAuth } from '../context/AuthContext';
 
 function Register() {
@@ -8,71 +7,61 @@ function Register() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  
   const { register } = useAuth();
   const navigate = useNavigate();
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+  const handleChange = (event) => {
+    setFormData({ ...formData, [event.target.name]: event.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setSuccess('');
     setLoading(true);
-
-    // Call the new Express API via AuthContext
     const result = await register(formData);
+    setLoading(false);
 
     if (result.success) {
-      setSuccess("Registration successful! You can now log in.");
+      setSuccess('Registration successful! You can now log in.');
       setTimeout(() => navigate('/login'), 2000);
     } else {
       setError(result.message);
     }
-    setLoading(false);
   };
 
   return (
-    <Box maxW="md" mx="auto" mt={10} p={6} borderWidth={1} borderRadius="lg" boxShadow="lg">
-      <Heading size="lg" mb={6} textAlign="center">Student Registration</Heading>
-      
-      {error && <Alert status="error" mb={4}><AlertIcon />{error}</Alert>}
-      {success && <Alert status="success" mb={4}><AlertIcon />{success}</Alert>}
-
-      <form onSubmit={handleSubmit}>
-        <VStack spacing={4}>
-          <FormControl isRequired>
-            <FormLabel>Full Name</FormLabel>
-            <Input name="name" value={formData.name} onChange={handleChange} placeholder="John Doe" />
-          </FormControl>
-          
-          <FormControl isRequired>
-            <FormLabel>Email</FormLabel>
-            <Input name="email" type="email" value={formData.email} onChange={handleChange} placeholder="student@example.com" />
-          </FormControl>
-          
-          <FormControl isRequired>
-            <FormLabel>Password</FormLabel>
-            <Input name="password" type="password" value={formData.password} onChange={handleChange} placeholder="Min 8 characters" minLength={8} />
-          </FormControl>
-          
-          <FormControl isRequired>
-            <FormLabel>Department</FormLabel>
-            <Input name="department" value={formData.department} onChange={handleChange} placeholder="Computer Science" />
-          </FormControl>
-
-          <Button type="submit" colorScheme="blue" width="full" isLoading={loading}>
-            Register
-          </Button>
-        </VStack>
-      </form>
-      
-      <Text mt={4} textAlign="center">
-        Already have an account? <Link as={RouterLink} to="/login" color="blue.500">Log In</Link>
-      </Text>
-    </Box>
+    <main className="container container--sm page">
+      <section className="card card__body card__body--large">
+        <h1 className="page-title" style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Student Registration</h1>
+        {error && <p className="alert" role="alert">{error}</p>}
+        {success && <p className="alert alert--success" role="status">{success}</p>}
+        <form className="form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span>Full Name</span>
+            <input className="input" name="name" autoComplete="name" required value={formData.name} onChange={handleChange} placeholder="John Doe" />
+          </label>
+          <label className="field">
+            <span>Email</span>
+            <input className="input" name="email" type="email" autoComplete="email" required value={formData.email} onChange={handleChange} placeholder="student@example.com" />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input className="input" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={formData.password} onChange={handleChange} placeholder="Min 12 characters" />
+          </label>
+          <label className="field">
+            <span>Department</span>
+            <input className="input" name="department" required value={formData.department} onChange={handleChange} placeholder="Computer Science" />
+          </label>
+          <button className="button button--blue button--full" type="submit" disabled={loading}>
+            {loading ? 'Registering...' : 'Register'}
+          </button>
+        </form>
+        <p style={{ textAlign: 'center', marginBottom: 0 }}>
+          Already have an account? <RouterLink to="/login">Log In</RouterLink>
+        </p>
+      </section>
+    </main>
   );
 }
 

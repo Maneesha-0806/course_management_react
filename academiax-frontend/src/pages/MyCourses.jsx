@@ -1,135 +1,88 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import {
-  Box, Grid, Heading, Text, Card, CardBody,
-  Badge, Button, Flex, VStack, Spinner
-} from '@chakra-ui/react';
 import apiClient from '../services/apiClient';
 
 const MyCourses = () => {
   const [enrollments, setEnrollments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
+    let isMounted = true;
     async function fetchMyCourses() {
       try {
         const response = await apiClient.get('/enrollments/my-courses');
-        setEnrollments(response.data.enrollments || []);
+        if (isMounted) setEnrollments(response.data.enrollments || []);
       } catch (requestError) {
         console.error('Failed to load enrolled courses:', requestError);
-        setError('Unable to load enrolled courses');
+        if (isMounted) setError('Unable to load enrolled courses.');
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     }
-
     fetchMyCourses();
+    return () => { isMounted = false; };
   }, []);
 
   const handleUnenroll = async (courseId) => {
-    if (!window.confirm('Are you sure you want to unenroll from this course?')) {
-      return;
-    }
-
+    if (!window.confirm('Are you sure you want to unenroll from this course?')) return;
     try {
       await apiClient.delete(`/enrollments/${courseId}`);
-      setEnrollments((previous) => previous.filter(
-        (enrollment) => String(enrollment.course?._id || enrollment.course?.id) !== String(courseId)
-      ));
-      alert('Successfully unenrolled from the course!');
+      setEnrollments((previous) => previous.filter((enrollment) => (
+        String(enrollment.course?._id || enrollment.course?.id || enrollment.course) !== String(courseId)
+      )));
+      setNotice('Successfully unenrolled from the course.');
+      setError('');
     } catch (requestError) {
-      alert(
-        requestError.response?.data?.message ||
-        'Unable to unenroll from this course'
-      );
+      setError(requestError.response?.data?.message || 'Unable to unenroll from this course.');
+      setNotice('');
     }
   };
 
   if (loading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="blue.500" />
-        <Text ml={4}>Loading your learning profile...</Text>
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading your learning profile...</div>;
   }
 
-  if (error) {
-    return (
-      <Box maxW="container.xl" mx="auto" py={10} px={4} textAlign="center">
-        <Text color="red.500">{error}</Text>
-      </Box>
-    );
+  if (error && enrollments.length === 0) {
+    return <main className="container container--xl page page--center"><p className="text-danger" role="alert">{error}</p></main>;
   }
 
   return (
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-      <Heading mb={2} color="gray.800">My Courses</Heading>
-      <Text color="gray.500" mb={8}>Track your progress and continue learning.</Text>
-
-      {enrollments.length > 0 ? (
-        <Grid templateColumns={{ base: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }} gap={6}>
+    <main className="container container--xl page">
+      <h1 className="page-title">My Courses</h1>
+      <p className="page-subtitle">Track your progress and continue learning.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      {notice && <p className="alert alert--success" role="status">{notice}</p>}
+      {enrollments.length ? (
+        <div className="grid grid--three">
           {enrollments.map((enrollment) => {
             const course = enrollment.course;
             const courseId = course?._id || course?.id;
             const courseTitle = course?.title || course?.courseName || 'Course unavailable';
-
             return (
-              <Card key={enrollment._id} shadow="sm" borderTop="4px solid" borderColor="teal.400">
-                <CardBody>
-                  <VStack align="stretch" spacing={4}>
-                    <Flex justify="space-between" align="flex-start">
-                      <Badge colorScheme={enrollment.status === 'completed' ? 'green' : 'blue'}>
-                        {enrollment.status || 'active'}
-                      </Badge>
-                      <Text fontSize="sm" color="gray.500">
-                        {enrollment.enrolledAt
-                          ? new Date(enrollment.enrolledAt).toLocaleDateString()
-                          : 'Recently enrolled'}
-                      </Text>
-                    </Flex>
-
-                    <Box>
-                      <Text fontSize="sm" color="gray.500" mb={1}>{course?.category || 'General'}</Text>
-                      <Heading size="md" color="gray.800" noOfLines={2}>
-                        {courseTitle}
-                      </Heading>
-                    </Box>
-
-                    <Button
-                      as={RouterLink}
-                      to={courseId ? `/learning/${courseId}` : '/my-courses'}
-                      colorScheme="teal"
-                      size="sm"
-                      isDisabled={!courseId}
-                    >
-                      Continue Learning
-                    </Button>
-                    <Button
-                      onClick={() => handleUnenroll(courseId)}
-                      isDisabled={!courseId}
-                      variant="outline"
-                      colorScheme="red"
-                      size="sm"
-                    >
-                      Unenroll
-                    </Button>
-                  </VStack>
-                </CardBody>
-              </Card>
+              <article className="card card__body card--top-accent" key={enrollment._id}>
+                <div className="row row--between row--wrap">
+                  <span className={`badge ${enrollment.status === 'completed' ? 'badge--green' : ''}`}>{enrollment.status || 'active'}</span>
+                  <span className="text-muted">{enrollment.enrolledAt ? new Date(enrollment.enrolledAt).toLocaleDateString() : 'Recently enrolled'}</span>
+                </div>
+                <p className="text-muted">{course?.category || 'General'}</p>
+                <h2>{courseTitle}</h2>
+                <div className="stack">
+                  <RouterLink className="button" aria-disabled={!courseId} to={courseId ? `/learning/${courseId}` : '/my-courses'}>Continue Learning</RouterLink>
+                  <button className="button button--outline" type="button" disabled={!courseId} onClick={() => handleUnenroll(courseId)}>Unenroll</button>
+                </div>
+              </article>
             );
           })}
-        </Grid>
+        </div>
       ) : (
-        <Box textAlign="center" py={10} bg="gray.50" borderRadius="md">
-          <Text color="gray.500" mb={4}>You haven't enrolled in any courses yet.</Text>
-          <Button as={RouterLink} to="/courses" colorScheme="blue">
-            Browse Catalog
-          </Button>
-        </Box>
+        <div className="card card__body page--center surface-light">
+          <p className="text-muted">You haven't enrolled in any courses yet.</p>
+          <RouterLink className="button button--blue" to="/courses">Browse Catalog</RouterLink>
+        </div>
       )}
-    </Box>
+    </main>
   );
 };
 

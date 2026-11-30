@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 const LearningProgress = require("../models/LearningProgress");
 const Enrollment = require("../models/Enrollment");
+const { canManageCourse } = require("../utils/courseAccess");
+
+const ACTIVE_STATUSES = ["active", "completed"];
 
 // Create or update student learning progress
 async function updateProgress(req, res, next) {
@@ -33,7 +36,7 @@ async function updateProgress(req, res, next) {
     const enrollment = await Enrollment.findOne({
       student: studentId,
       course: courseId,
-      status: "active"
+      status: { $in: ACTIVE_STATUSES }
     });
 
     if (!enrollment) {
@@ -63,11 +66,10 @@ async function updateProgress(req, res, next) {
     await progress.save();
 
     // Activity 7: Automatically update enrollment status to completed if 100%
-    if (progress.progressPercentage === 100) {
-      await Enrollment.findOneAndUpdate(
-        { student: studentId, course: courseId },
-        { $set: { status: "completed" } }
-      );
+    const nextStatus = progress.progressPercentage === 100 ? "completed" : "active";
+    if (enrollment.status !== nextStatus) {
+      enrollment.status = nextStatus;
+      await enrollment.save();
     }
 
     return res.status(200).json({
@@ -126,7 +128,19 @@ async function getCourseProgress(req, res, next) {
       return res.status(400).json({ message: "Invalid course ID" });
     }
 
-    const progress = await LearningProgress.find({ course: req.query.courseId })
+    if (!(await canManageCourse(req.user, req.query.courseId))) {
+      return res.status(403).json({ message: "You can only view progress for your own courses" });
+    }
+
+    const enrolledStudents = await Enrollment.find({
+      course: req.query.courseId,
+      status: { $in: ACTIVE_STATUSES }
+    }).distinct("student");
+
+    const progress = await LearningProgress.find({
+      course: req.query.courseId,
+      student: { $in: enrolledStudents }
+    })
       .populate("student", "name email")
       .sort({ updatedAt: -1 });
 

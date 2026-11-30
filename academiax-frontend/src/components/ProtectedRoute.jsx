@@ -1,6 +1,5 @@
 import { useContext } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Center, Spinner, Text, VStack } from '@chakra-ui/react';
 import { AuthContext } from '../context/AuthContext';
 
 const ProtectedRoute = ({ children, requiredRole }) => {
@@ -8,12 +7,10 @@ const ProtectedRoute = ({ children, requiredRole }) => {
 
   if (isInitializing) {
     return (
-      <Center minH="50vh">
-        <VStack>
-          <Spinner color="brand.300" size="lg" />
-          <Text color="gray.400">Checking your session...</Text>
-        </VStack>
-      </Center>
+      <div className="loading-state" role="status">
+        <span className="spinner" aria-hidden="true" />
+        <span>Checking your session...</span>
+      </div>
     );
   }
 

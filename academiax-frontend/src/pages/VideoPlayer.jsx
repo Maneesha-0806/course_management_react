@@ -2,131 +2,89 @@ import { useState } from 'react';
 import { useParams, useNavigate, Link as RouterLink } from 'react-router-dom';
 import { useCourses } from '../context/CourseContext';
 import { useEnrollments } from '../context/EnrollmentContext';
-import { 
-  Box, Flex, Heading, Text, Button, AspectRatio, 
-  VStack, Spinner, Card, CardBody, Divider 
-} from '@chakra-ui/react';
 
 const VideoPlayer = () => {
-  // 1. Get the route parameters defined in App.jsx
   const { courseId, moduleId } = useParams();
   const navigate = useNavigate();
-  
   const { courses, loading: coursesLoading } = useCourses();
   const { enrollments, loading: enrollmentsLoading, updateEnrollmentProgress } = useEnrollments();
-  
   const [isCompleting, setIsCompleting] = useState(false);
+  const [error, setError] = useState('');
 
   if (coursesLoading || enrollmentsLoading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="blue.500" />
-        <Text ml={4}>Loading module...</Text>
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading module...</div>;
   }
 
-  // 2. Find the course and verify the user is actually enrolled
-  const course = courses.find((c) => String(c._id || c.id) === String(courseId));
-  const enrollment = enrollments.find((e) => (
-    String(e.course?._id || e.course?.id || e.course) === String(courseId)
-  ));
-
+  const course = courses.find((item) => String(item._id || item.id) === String(courseId));
+  const enrollment = enrollments.find((item) => String(item.course?._id || item.course?.id || item.course) === String(courseId));
   if (!course || !enrollment) {
     return (
-      <Box p={10} textAlign="center">
-        <Heading size="lg" mb={4}>Access Denied</Heading>
-        <Text color="gray.500" mb={6}>You must be enrolled in this course to view its content.</Text>
-        <Button as={RouterLink} to="/courses" colorScheme="blue">Browse Catalog</Button>
-      </Box>
+      <main className="container container--md page page--center">
+        <h1 className="page-title">Access Denied</h1>
+        <p className="page-subtitle">You must be enrolled in this course to view its content.</p>
+        <RouterLink className="button button--blue" to="/courses">Browse Catalog</RouterLink>
+      </main>
     );
   }
 
-  // 3. Locate the specific module being viewed (handles both objects and strings from db.json)
   const modules = Array.isArray(course.modules) ? course.modules : [];
-  const moduleIndex = modules.findIndex((m, idx) => 
-    m.id === moduleId || `m${idx + 1}` === moduleId
-  );
+  const moduleIndex = modules.findIndex((module, index) => (
+    (typeof module === 'object' && module.id === moduleId) || `m${index + 1}` === moduleId
+  ));
   if (moduleIndex < 0) {
     return (
-      <Box p={10} textAlign="center">
-        <Heading size="lg" mb={4}>Module Not Found</Heading>
-        <Text color="gray.500" mb={6}>This course does not contain the requested module.</Text>
-        <Button as={RouterLink} to={`/learning/${course._id || course.id}`} colorScheme="blue">Back to Roadmap</Button>
-      </Box>
+      <main className="container container--md page page--center">
+        <h1 className="page-title">Module Not Found</h1>
+        <p className="page-subtitle">This course does not contain the requested module.</p>
+        <RouterLink className="button button--blue" to={`/learning/${course._id || course.id}`}>Back to Roadmap</RouterLink>
+      </main>
     );
   }
 
   const currentModule = modules[moduleIndex];
-  const moduleTitle = currentModule?.title || currentModule || "Video Lesson";
+  const moduleTitle = currentModule?.title || currentModule || 'Video Lesson';
 
-  // 4. Handle progress calculation and API save
   const handleMarkComplete = async () => {
     setIsCompleting(true);
-    
-    // Calculate how much percentage one module is worth
+    setError('');
     const totalModules = modules.length || 1;
-    // Advance one module, but cap progress at exactly 100%
-    const completedLessons = Math.min(
-      Math.ceil((Number(enrollment.progress) / 100) * totalModules) + 1,
-      totalModules
-    );
-
-    await updateEnrollmentProgress(courseId, completedLessons, totalModules);
-    
-    setIsCompleting(false);
-    navigate(`/learning/${course._id || course.id}`);
+    const completedLessons = Math.min(Math.ceil((Number(enrollment.progress) / 100) * totalModules) + 1, totalModules);
+    try {
+      const progress = await updateEnrollmentProgress(courseId, completedLessons, totalModules);
+      if (!progress) {
+        setError('Unable to save your progress. Please try again.');
+        return;
+      }
+      navigate(`/learning/${course._id || course.id}`);
+    } finally {
+      setIsCompleting(false);
+    }
   };
 
   return (
-    <Box maxW="container.lg" mx="auto" py={10} px={4}>
-      <Button as={RouterLink} to={`/learning/${course._id || course.id}`} variant="link" colorScheme="blue" mb={6}>
-        &larr; Back to {course.title || course.courseName}
-      </Button>
-
-      <Card shadow="md" overflow="hidden" border="1px" borderColor="gray.200">
-        {/* Simulated Video Embed using Chakra AspectRatio */}
-        <AspectRatio ratio={16 / 9} bg="gray.900">
-          <Flex direction="column" justify="center" align="center" color="white">
-            <Text fontSize="4xl" mb={2}>▶</Text>
-            <Heading size="md" color="whiteAlpha.900">{moduleTitle}</Heading>
-            <Text color="whiteAlpha.600" mt={2}>Simulated Video Playback</Text>
-          </Flex>
-        </AspectRatio>
-
-        <CardBody>
-          <Flex direction={{ base: 'column', md: 'row' }} justify="space-between" align={{ base: 'stretch', md: 'center' }} gap={4}>
-            <Box>
-              <Text color="gray.500" fontSize="sm" fontWeight="bold" textTransform="uppercase" mb={1}>
-                Module {moduleIndex + 1}
-              </Text>
-              <Heading size="lg" color="gray.800">{moduleTitle}</Heading>
-            </Box>
-            
-            <Button 
-              colorScheme="green" 
-              size="lg" 
-              onClick={handleMarkComplete}
-              isLoading={isCompleting}
-              loadingText="Saving..."
-            >
-              Mark Module Complete
-            </Button>
-          </Flex>
-          
-          <Divider my={6} />
-          
-          <VStack align="stretch" spacing={4}>
-            <Heading size="sm" color="gray.700">Module Overview</Heading>
-            <Text color="gray.600">
-              In this lesson, we will cover the foundational concepts of {moduleTitle}. 
-              Make sure to take notes and follow along with the provided examples. 
-              Once you have finished watching, click the "Mark Module Complete" button above to update your course progress on your dashboard!
-            </Text>
-          </VStack>
-        </CardBody>
-      </Card>
-    </Box>
+    <main className="container container--lg page">
+      <RouterLink className="button button--link" to={`/learning/${course._id || course.id}`}>&larr; Back to {course.title || course.courseName}</RouterLink>
+      <article className="card" style={{ marginTop: '1.25rem' }}>
+        <div className="video-frame" aria-label="Simulated video playback">
+          <div><p style={{ fontSize: '3rem', margin: 0 }}>▶</p><h2>{moduleTitle}</h2><p className="text-muted">Simulated Video Playback</p></div>
+        </div>
+        <div className="card__body">
+          <div className="row row--between row--wrap">
+            <div>
+              <p className="text-muted">Module {moduleIndex + 1}</p>
+              <h1>{moduleTitle}</h1>
+            </div>
+            <button className="button button--large" type="button" onClick={handleMarkComplete} disabled={isCompleting}>{isCompleting ? 'Saving...' : 'Mark Module Complete'}</button>
+          </div>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <hr className="divider" style={{ marginBlock: '1.5rem' }} />
+          <h2>Module Overview</h2>
+          <p className="text-muted">
+            In this lesson, we will cover the foundational concepts of {moduleTitle}. Make sure to take notes and follow along with the provided examples. Once you have finished, mark the module complete to update your course progress.
+          </p>
+        </div>
+      </article>
+    </main>
   );
 };
 

@@ -3,136 +3,75 @@ import { Link as RouterLink } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { useCourses } from '../context/CourseContext';
 import { useEnrollments } from '../context/EnrollmentContext';
-import { 
-  Box, Flex, Grid, Heading, Text, Card, CardBody, 
-  Stat, StatLabel, StatNumber, Badge, Button, 
-  VStack, Divider, Progress 
-} from '@chakra-ui/react';
+import { useSubmissions } from '../context/SubmissionContext';
 
 const Dashboard = () => {
   const { user } = useContext(AuthContext);
   const { courses } = useCourses();
   const { enrollments } = useEnrollments();
+  const { submissions = [], loading: submissionsLoading } = useSubmissions() || {};
   const completedCourses = enrollments.filter((enrollment) => enrollment.status === 'Completed').length;
+  const pendingAssignments = submissions.filter((submission) => submission.status === 'Pending').length;
   const activeEnrollment = enrollments.find((enrollment) => enrollment.status !== 'Completed');
-  const activeCourse = courses.find((course) => String(course.id) === String(activeEnrollment?.courseId));
-  const activeProgress = Number(activeEnrollment?.progress) || 0;
+  const enrolledCourseId = activeEnrollment?.course?._id || activeEnrollment?.course?.id || activeEnrollment?.course || activeEnrollment?.courseId;
+  const activeCourse = courses.find((course) => String(course._id || course.id) === String(enrolledCourseId));
+  const activeProgress = Math.min(Math.max(Number(activeEnrollment?.progress) || 0, 0), 100);
 
   return (
-    // Box is the Chakra equivalent of a generic <div>, but with style props
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-      
-      {/* Header Section */}
-      <Box mb={10}>
-        <Badge colorScheme="blue" mb={3} px={3} py={1} borderRadius="md" fontSize="sm">
-          Student Dashboard
-        </Badge>
-        <Heading size="xl" color="gray.100" letterSpacing="tight">
-          Welcome back, {user?.name || 'Student'}
-        </Heading>
-        <Text color="gray.400" mt={2} fontSize="lg">
-          Here is your learning overview for today.
-        </Text>
-      </Box>
-
-      {/* Metrics Grid */}
-      <Grid templateColumns={{ base: '1fr', md: 'repeat(3, 1fr)' }} gap={6} mb={10}>
-        <Card shadow="sm" borderTop="4px solid" borderColor="blue.400" _hover={{ shadow: 'md' }}>
-          <CardBody>
-            <Stat>
-              <StatLabel color="gray.400" textTransform="uppercase" fontWeight="bold">Enrolled Courses</StatLabel>
-              <StatNumber fontSize="5xl" fontWeight="black" color="gray.100">{enrollments.length}</StatNumber>
-            </Stat>
-          </CardBody>
-        </Card>
-        
-        <Card shadow="sm" borderTop="4px solid" borderColor="brand.400" _hover={{ shadow: 'md' }}>
-          <CardBody>
-            <Stat>
-              <StatLabel color="gray.400" textTransform="uppercase" fontWeight="bold">Pending Assignments</StatLabel>
-              <StatNumber fontSize="5xl" fontWeight="black" color="gray.100">-</StatNumber>
-              <Text color="gray.500" fontSize="sm">Assignment tracking unavailable</Text>
-            </Stat>
-          </CardBody>
-        </Card>
-        
-        <Card shadow="sm" borderTop="4px solid" borderColor="green.400" _hover={{ shadow: 'md' }}>
-          <CardBody>
-            <Stat>
-              <StatLabel color="gray.400" textTransform="uppercase" fontWeight="bold">Certificates</StatLabel>
-              <StatNumber fontSize="5xl" fontWeight="black" color="gray.100">{completedCourses}</StatNumber>
-            </Stat>
-          </CardBody>
-        </Card>
-      </Grid>
-
-      {/* Main Content Area */}
-      <Grid templateColumns={{ base: '1fr', lg: '2fr 1fr' }} gap={8}>
-        
-        {/* Left Column: Active Course */}
-        <Box>
-          <Heading size="md" mb={4} color="gray.100">Continue Learning</Heading>
-          <Card shadow="sm" overflow="hidden">
-            <CardBody p={8}>
-              {activeEnrollment && activeCourse ? <>
-              <Flex justify="space-between" align="flex-start" mb={4}>
-                <Box>
-                  <Badge colorScheme="purple" mb={3} variant="subtle">{activeCourse.category}</Badge>
-                  <Heading size="lg" mb={2}>{activeCourse.title || activeCourse.courseName}</Heading>
-                  <Text color="gray.400">Continue where you left off.</Text>
-                </Box>
-                <Badge colorScheme="green" fontSize="sm" px={2} py={1}>{activeProgress}% Complete</Badge>
-              </Flex>
-              
-              {/* Chakra's built-in progress bar */}
-              <Progress value={activeProgress} size="sm" colorScheme="blue" borderRadius="full" mb={8} mt={4} />
-              
-              {/* Notice how we blend Chakra's Button with React Router's Link */}
-              <Button as={RouterLink} to={`/learning/${activeCourse.id}`} colorScheme="blue" size="lg" width={{ base: 'full', md: 'auto' }}>
-                Resume Learning
-              </Button>
-              </> : <Box textAlign="center" py={6}>
-                <Text color="gray.400" mb={4}>You are not enrolled in an active course yet.</Text>
-                <Button as={RouterLink} to="/courses" colorScheme="blue">Browse Courses</Button>
-              </Box>}
-            </CardBody>
-          </Card>
-        </Box>
-
-        {/* Right Column: Up Next */}
-        <Box>
-          <Heading size="md" mb={4} color="gray.100">Up Next</Heading>
-          <Card shadow="sm">
-            <CardBody p={6}>
-              <VStack align="stretch" spacing={5} divider={<Divider />}>
-                
-                <Box>
-                  <Flex justify="space-between" mb={1}>
-                    <Text fontWeight="bold" color="gray.100">Build a REST API</Text>
-                    <Badge colorScheme="red" variant="outline">Due Today</Badge>
-                  </Flex>
-                  <Text fontSize="sm" color="gray.400">Full Stack Development</Text>
-                </Box>
-                
-                <Box>
-                  <Flex justify="space-between" mb={1}>
-                    <Text fontWeight="bold" color="gray.100">Binary Tree Setup</Text>
-                    <Badge colorScheme="gray">Due Oct 20</Badge>
-                  </Flex>
-                  <Text fontSize="sm" color="gray.400">Data Structures</Text>
-                </Box>
-                
-                <Button as={RouterLink} to="/assignments" variant="ghost" colorScheme="blue" size="sm" mt={2}>
-                  View All Assignments →
-                </Button>
-                
-              </VStack>
-            </CardBody>
-          </Card>
-        </Box>
-        
-      </Grid>
-    </Box>
+    <main className="container container--xl page">
+      <header style={{ marginBottom: '2.5rem' }}>
+        <span className="badge">Student Dashboard</span>
+        <h1 className="page-title" style={{ marginTop: '.75rem' }}>Welcome back, {user?.name || 'Student'}</h1>
+        <p className="page-subtitle" style={{ marginBottom: 0 }}>Here is your learning overview for today.</p>
+      </header>
+      <section className="grid grid--three" aria-label="Learning metrics">
+        <article className="card card__body" style={{ borderTop: '4px solid #60a5fa' }}>
+          <p className="text-muted">Enrolled Courses</p><strong style={{ fontSize: '2.5rem' }}>{enrollments.length}</strong>
+        </article>
+        <article className="card card__body" style={{ borderTop: '4px solid #2dd4bf' }}>
+          <p className="text-muted">Pending Assignments</p><strong style={{ fontSize: '2.5rem' }}>{submissionsLoading ? '…' : pendingAssignments}</strong>
+        </article>
+        <article className="card card__body" style={{ borderTop: '4px solid #4ade80' }}>
+          <p className="text-muted">Certificates</p><strong style={{ fontSize: '2.5rem' }}>{completedCourses}</strong>
+        </article>
+      </section>
+      <section className="grid grid--main-aside" style={{ marginTop: '2.5rem' }}>
+        <div>
+          <h2>Continue Learning</h2>
+          <article className="card card__body">
+            {activeEnrollment && activeCourse ? (
+              <>
+                <div className="row row--between row--wrap">
+                  <div>
+                    <span className="badge badge--purple">{activeCourse.category}</span>
+                    <h2>{activeCourse.title || activeCourse.courseName}</h2>
+                    <p className="text-muted">Continue where you left off.</p>
+                  </div>
+                  <span className="badge badge--green">{activeProgress}% Complete</span>
+                </div>
+                <div className="progress-track" style={{ marginBlock: '1.25rem' }}><span style={{ width: `${activeProgress}%` }} /></div>
+                <RouterLink className="button button--blue" to={`/learning/${activeCourse._id || activeCourse.id}`}>Resume Learning</RouterLink>
+              </>
+            ) : (
+              <div className="page--center">
+                <p className="text-muted">You are not enrolled in an active course yet.</p>
+                <RouterLink className="button button--blue" to="/courses">Browse Courses</RouterLink>
+              </div>
+            )}
+          </article>
+        </div>
+        <aside>
+          <h2>Quick Actions</h2>
+          <div className="card card__body stack">
+            <RouterLink className="button button--ghost" to="/assignments">Submit an assignment</RouterLink>
+            <hr className="divider" />
+            <RouterLink className="button button--ghost" to="/notifications">View notifications</RouterLink>
+            <hr className="divider" />
+            <RouterLink className="button button--ghost" to="/progress">Review learning progress</RouterLink>
+          </div>
+        </aside>
+      </section>
+    </main>
   );
 };
 

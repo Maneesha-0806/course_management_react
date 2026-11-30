@@ -7,20 +7,31 @@ const User = require("../models/User");
 function isValidFacultyKey(provided) {
   const secret = process.env.FACULTY_SECRET;
   if (typeof secret !== "string" || secret.length === 0) return false;
-  if (typeof provided !== "string" || provided.length !== secret.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(secret));
+  if (typeof provided !== "string") return false;
+  const providedBuffer = Buffer.from(provided);
+  const secretBuffer = Buffer.from(secret);
+  if (providedBuffer.length !== secretBuffer.length) return false;
+  return crypto.timingSafeEqual(providedBuffer, secretBuffer);
 }
 
 const register = async (req, res, next) => {
   try {
     const { name, email, password, department, facultyKey } = req.body;
     const normalizedEmail = email.trim().toLowerCase();
+    const hasFacultyKey = Object.prototype.hasOwnProperty.call(req.body, "facultyKey");
+
+    if (hasFacultyKey && !isValidFacultyKey(facultyKey)) {
+      return res.status(403).json({ message: "Invalid faculty invite code" });
+    }
+    if (hasFacultyKey && !normalizedEmail.endsWith("@academiax.edu")) {
+      return res.status(400).json({ message: "Faculty registration requires an @academiax.edu email address" });
+    }
 
     if (await User.exists({ email: normalizedEmail })) {
       return res.status(409).json({ message: "Email already registered" });
     }
 
-    const role = isValidFacultyKey(facultyKey) ? "faculty" : "student";
+    const role = hasFacultyKey ? "faculty" : "student";
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({

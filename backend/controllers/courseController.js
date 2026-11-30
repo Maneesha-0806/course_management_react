@@ -7,7 +7,7 @@ const httpError = (status, message) => Object.assign(new Error(message), { statu
 // Only whitelisted fields are accepted from the client (no mass assignment).
 function pickCourseFields(body) {
   const fields = {};
-  for (const key of ["title", "description", "instructor", "category"]) {
+  for (const key of ["title", "description", "instructor", "category", "status"]) {
     if (typeof body[key] === "string") fields[key] = body[key].trim();
   }
   return fields;

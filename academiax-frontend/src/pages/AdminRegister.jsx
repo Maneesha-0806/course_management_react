@@ -1,19 +1,6 @@
 import { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import {
-  Alert,
-  Box,
-  Button,
-  Container,
-  FormControl,
-  FormLabel,
-  Heading,
-  Input,
-  Link as ChakraLink,
-  Stack,
-  Text
-} from '@chakra-ui/react';
 
 const AdminRegister = () => {
   const [email, setEmail] = useState('');
@@ -30,14 +17,8 @@ const AdminRegister = () => {
     setError('');
 
     // Validation check for institutional email requirement
-    if (!email.endsWith('@academiax.edu')) {
+    if (!email.trim().toLowerCase().endsWith('@academiax.edu')) {
       setError('Administrator registration requires a valid @academiax.edu email address.');
-      return;
-    }
-
-    // Invite code validation (must match FACULTY_SECRET in backend/.env)
-    if (inviteCode !== 'FACULTY2026') {
-      setError('Invalid invite code. Contact IT support for access.');
       return;
     }
 
@@ -57,44 +38,44 @@ const AdminRegister = () => {
   };
 
   return (
-    <Container maxW="lg" py={12}>
-      <Box bg="gray.800" rounded="lg" p={8} borderTopWidth="4px" borderColor="red.400">
-        <Heading size="md" textAlign="center" mb={8} color="red.300">
+    <main className="container container--md page">
+      <section className="card card__body card__body--large" style={{ borderTop: '4px solid #f87171' }}>
+        <h1 className="page-title" style={{ textAlign: 'center', color: '#fca5a5', marginBottom: '2rem' }}>
           Faculty Registration
-        </Heading>
+        </h1>
 
         {error && (
-          <Alert status="error" mb={5}>{error}</Alert>
+          <p className="alert" role="alert">{error}</p>
         )}
 
         <form onSubmit={handleSubmit}>
-          <Stack spacing={5}>
-            <FormControl isRequired>
-              <FormLabel>Full Name</FormLabel>
-              <Input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel>Institutional Email</FormLabel>
-              <Input type="email" placeholder="name@academiax.edu" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel>Invite Code</FormLabel>
-              <Input type="text" placeholder="Provided by department head" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
-            </FormControl>
-            <FormControl isRequired>
-              <FormLabel>Password</FormLabel>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            </FormControl>
-            <Button type="submit" width="full" colorScheme="red">
+          <div className="form">
+            <label className="field">
+              <span>Full Name</span>
+              <input className="input" type="text" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Institutional Email</span>
+              <input className="input" type="email" autoComplete="email" placeholder="name@academiax.edu" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Invite Code</span>
+              <input className="input" type="password" autoComplete="off" placeholder="Provided by department head" required value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} />
+            </label>
+            <label className="field">
+              <span>Password</span>
+              <input className="input" type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+            <button className="button button--danger button--full" type="submit">
               Register as Faculty
-            </Button>
-          </Stack>
+            </button>
+          </div>
         </form>
-        <Text textAlign="center" color="gray.400" mt={5} fontSize="sm">
-          Already registered? <ChakraLink as={Link} to="/admin/login" color="red.300">Login here</ChakraLink>
-        </Text>
-      </Box>
-    </Container>
+        <p className="text-muted" style={{ textAlign: 'center', marginTop: '1.25rem', fontSize: '.9rem' }}>
+          Already registered? <Link to="/admin/login">Login here</Link>
+        </p>
+      </section>
+    </main>
   );
 };
 

@@ -10,10 +10,6 @@ const { configureSocket } = require("./socket");
 
 dotenv.config();
 
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ Connected to MongoDB'))
-  .catch((err) => console.error('❌ MongoDB connection error:', err));
-
 const courseRoutes = require("./routes/courseRoutes");
 const authRoutes = require("./routes/authRoutes");
 const enrollmentRoutes = require("./routes/enrollmentRoutes");
@@ -30,7 +26,14 @@ const errorHandler = require("./middleware/errorMiddleware");
 const app = express();
 
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173").split(",").map((origin) => origin.trim());
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        return callback(Object.assign(new Error("Origin not allowed by CORS"), { status: 403 }));
+    }
+}));
 app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -59,35 +62,85 @@ app.use("/api/v1/submissions", submissionRoutes);
 app.use(notFound); 
 app.use(errorHandler); 
 
-// Force a new port to bypass Windows/Antivirus silent terminations
 const PORT = Number(process.env.PORT) || 5005;
 
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: allowedOrigins } });
 configureSocket(io);
-server.listen(PORT, () => {
-    console.log(`✅ Server successfully running on http://localhost:${PORT}`);
-});
 
-// Catch any hidden network errors
 server.on("error", (error) => {
     console.error("❌ Fatal Server Error:", error);
 });
 
+async function shutdown(reason, exitCode) {
+    console.log(`${reason}; shutting down gracefully`);
+    if (server.listening) {
+        // io.close() disconnects websocket clients and closes the HTTP server;
+        // server.close() alone waits indefinitely for open Socket.IO connections.
+        await new Promise((resolve) => io.close(() => resolve()));
+    }
+    await mongoose.connection.close();
+    if (exitCode !== undefined) {
+        process.exit(exitCode);
+    }
+}
+
+async function startServer() {
+    if (!process.env.MONGO_URI) {
+        throw new Error("MONGO_URI is not configured");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log("✅ Connected to MongoDB");
+
+    await new Promise((resolve, reject) => {
+        const onError = (error) => {
+            server.off("listening", onListening);
+            reject(error);
+        };
+        const onListening = () => {
+            server.off("error", onError);
+            resolve();
+        };
+
+        server.once("error", onError);
+        server.once("listening", onListening);
+        server.listen(PORT);
+    });
+
+    console.log(`✅ Server successfully running on port ${PORT}`);
+}
+
+startServer().catch((error) => {
+    console.error("❌ Unable to start server:", error.message);
+    mongoose.disconnect().finally(() => process.exit(1));
+});
+
 process.on("unhandledRejection", (error) => {
     console.error("❌ Unhandled promise rejection:", error);
+    shutdown("Unhandled promise rejection", 1).catch((shutdownError) => {
+        console.error("❌ Shutdown failed:", shutdownError);
+        process.exit(1);
+    });
 });
 
 process.on("uncaughtException", (error) => {
     console.error("❌ Uncaught exception:", error);
-    server.close(() => process.exit(1));
+    shutdown("Uncaught exception", 1).catch((shutdownError) => {
+        console.error("❌ Shutdown failed:", shutdownError);
+        process.exit(1);
+    });
 });
 
-async function shutdown(signal) {
-    console.log(`${signal} received; shutting down gracefully`);
-    await mongoose.connection.close();
-    server.close(() => process.exit(0));
-}
-
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => {
+    shutdown("SIGINT").catch((error) => {
+        console.error("❌ Shutdown failed:", error);
+        process.exit(1);
+    });
+});
+process.on("SIGTERM", () => {
+    shutdown("SIGTERM").catch((error) => {
+        console.error("❌ Shutdown failed:", error);
+        process.exit(1);
+    });
+});

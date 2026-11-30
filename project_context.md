@@ -11,11 +11,11 @@ This document describes the implementation currently present in the repository. 
 - Backend API: `backend` (Node.js/CommonJS/Express)
 - Legacy submission archive: `mock-api/db.json` (migration source only)
 - Database: MongoDB through Mongoose
-- UI library: Chakra UI
+- UI: native React elements and project-owned CSS; Chakra UI has been removed
 - Frontend build tool: Vite
 - Realtime transport: Socket.IO
 
-Students can browse courses, enroll, view learning content, update progress, submit assignments, read notifications, and view certificates. Administrators and faculty can manage courses, inspect enrollments and progress, and review assignments.
+Students can browse courses, enroll, view the learning roadmap, update progress, submit assignments, read notifications, and view certificates. Administrators and faculty can manage courses, inspect enrollments and progress, and review assignments. Video playback and course-material downloads are currently placeholders, and password recovery is not implemented.
 
 ## 2. Repository layout
 
@@ -24,7 +24,8 @@ course_management_system_react/
 ├── project_context.md
 ├── README.md
 ├── docs/
-│   └── database-schema.md
+│   ├── database-schema.md
+│   └── verification.md
 ├── task.pdf
 ├── academiax-frontend/
 │   ├── package.json
@@ -37,6 +38,7 @@ course_management_system_react/
 │       │   ├── Chat.jsx
 │       │   ├── MyLearningProgress.jsx
 │       │   └── ProtectedRoute.jsx
+│       ├── index.css
 │       ├── context/
 │       │   ├── AuthContext.jsx
 │       │   ├── CourseContext.jsx
@@ -53,6 +55,7 @@ course_management_system_react/
 │   ├── server.js
 │   ├── socket.js
 │   ├── scripts/
+│   │   ├── createAdmin.js
 │   │   ├── importLegacySubmissions.js
 │   │   └── linkCourseInstructors.js
 │   ├── controllers/
@@ -69,10 +72,10 @@ The old `backend/services/authService.js` and `backend/services/courseService.js
 
 ### Frontend
 
-- React `19.2.8`
-- Vite `8.3.0`
+- React `19.3.0`
+- Vite `8.4.0`
 - React Router DOM `7.18.4`
-- Chakra UI `2.8.2`
+- Native CSS; no Chakra UI, Emotion, or Framer Motion dependencies
 - Axios `1.20.0`
 - Socket.IO client
 
@@ -84,6 +87,7 @@ npm run dev
 npm run build
 npm run lint
 npm run preview
+npm audit
 ```
 
 ### Backend
@@ -106,9 +110,11 @@ Run from `backend`:
 npm install
 npm start
 npm run dev
+npm run create:admin
+npm audit
 ```
 
-The backend uses `process.env.PORT` when provided and otherwise defaults to port `5005`. It loads configuration from `backend/.env`; use [backend/.env.example](backend/.env.example) as the template. The backend exposes `/api/health`.
+The backend uses `process.env.PORT` when provided and otherwise defaults to port `5005`. The `dev` script uses Node's built-in `--watch` mode. Startup requires `MONGO_URI`, waits for a successful MongoDB connection before listening, and exits with an explicit error if configuration or connection fails. It loads configuration from `backend/.env`; use [backend/.env.example](backend/.env.example) as the template. The backend exposes `/api/health`.
 
 Important backend variables:
 
@@ -125,6 +131,8 @@ ADMIN_PASSWORD
 ```
 
 `CLIENT_URL` may contain a comma-separated list of allowed frontend origins. Secret values must not be committed.
+
+Run `npm run create:admin` once with `MONGO_URI`, `ADMIN_EMAIL`, and an `ADMIN_PASSWORD` (at least 12 characters) configured. The script creates an initial administrator and refuses an existing email.
 
 ### Legacy submission archive
 
@@ -164,7 +172,7 @@ It sends the JWT in the Socket.IO handshake. [Chat.jsx](academiax-frontend/src/c
 - [Message.js](backend/models/Message.js): persisted sender/recipient messages.
 - [Notification.js](backend/models/Notification.js): persisted user notifications and read timestamps.
 
-Schema details are documented in [docs/database-schema.md](docs/database-schema.md).
+Schema details are documented in [docs/database-schema.md](docs/database-schema.md), including the relationship diagram, indexes, constraints, and dependent-record deletion behavior.
 
 ### Legacy json-server boundary
 
@@ -186,7 +194,9 @@ POST   /api/v1/auth/register
 POST   /api/v1/auth/login
 ```
 
-Registration validates name, email, department, and a 12–72 character password. Passwords are hashed with bcrypt. A matching `facultyKey` creates a faculty account; otherwise registration creates a student account. Administrative accounts are created through the admin setup flow/script rather than by trusting a submitted role.
+Registration validates name, email, department, and a 12–72 character password. Passwords are hashed with bcrypt. A registration without `facultyKey` creates a student account; a valid faculty key plus an `@academiax.edu` email creates a faculty account. Supplying an invalid key returns HTTP 403. Administrative accounts are created through the admin setup script rather than by trusting a submitted role.
+
+Faculty registration requires both a valid server-side `FACULTY_SECRET` and an `@academiax.edu` address. If a `facultyKey` is supplied but invalid, registration returns HTTP 403 rather than silently creating a student account.
 
 Login returns a JWT containing the user identity and role. The frontend stores the JWT and user record in `localStorage`.
 
@@ -200,7 +210,7 @@ PUT    /api/v1/courses/:id
 DELETE /api/v1/courses/:id
 ```
 
-Course reads are public. Course writes require a valid JWT and an `admin` or `faculty` role. POST and PUT requests pass through course validation middleware. Courses retain the instructor display name and may reference the owning faculty account through `instructorUser`.
+Course reads are public. Course writes require a valid JWT and an `admin` or `faculty` role. POST and PUT requests require non-empty bounded title, description, instructor, and category strings; `status`, when supplied, must be `Active` or `Draft` and otherwise defaults to `Active`. Courses retain the instructor display name and may reference the owning faculty account through `instructorUser`.
 
 ### Students and profiles
 
@@ -215,7 +225,7 @@ GET    /api/v1/profile
 PUT    /api/v1/profile
 ```
 
-Student CRUD is admin-only. Profile read/update is authenticated and uses the identity in the JWT.
+Student CRUD is admin-only. Student deletion removes the user's enrollments, learning progress, submissions, sent/received messages, notifications, and account inside a MongoDB transaction. It requires a transaction-capable deployment such as MongoDB Atlas or a local replica set. Profile read/update is authenticated and uses the current database identity for the JWT subject.
 
 ### Enrollments and learning progress
 
@@ -258,22 +268,23 @@ These endpoints require authentication. Socket.IO provides:
 - `message:received` to the recipient.
 - `notification:received` to the recipient.
 
-The server authenticates Socket.IO connections with the JWT and persists messages and notifications in MongoDB.
+The server authenticates Socket.IO connections with an HS256 JWT, reloads the account from MongoDB, checks sender/recipient validity, and persists messages and notifications in MongoDB. A limit of 10 messages per minute is enforced per socket connection; it is not shared across tabs or backend instances.
 
 ## 6. Frontend provider tree and routes
 
 The provider tree is defined in [main.jsx](academiax-frontend/src/main.jsx):
 
 ```text
-ChakraProvider
-└── BrowserRouter
-    └── AuthProvider
-        └── CourseProvider
-            └── EnrollmentProvider
-                └── SubmissionProvider
-                    └── NotificationProvider
-                        └── App
+BrowserRouter
+└── AuthProvider
+    └── CourseProvider
+        └── EnrollmentProvider
+            └── SubmissionProvider
+                └── NotificationProvider
+                    └── App
 ```
+
+`index.css` contains the responsive layout, form, navigation, table, and component styles; there is no UI framework provider or theme module.
 
 ### Public routes
 
@@ -327,12 +338,13 @@ ChakraProvider
 
 - JWT middleware rejects missing, invalid, and expired tokens.
 - Role middleware restricts protected resources.
-- Registration and student mutations use request validation.
+- Registration, course writes, and student mutations use request validation.
 - Login attempts are rate limited.
 - Helmet adds security headers.
 - CORS uses the configured allowlist.
 - Morgan uses development logging locally and combined logging in production.
 - Centralized not-found and error middleware handle API failures.
+- HTTP and Socket.IO authentication restrict JWT verification to HS256 and reload the user from MongoDB.
 - Process-level handlers log unhandled promise rejections and uncaught exceptions.
 - SIGINT/SIGTERM handlers close MongoDB and the HTTP server gracefully.
 
@@ -341,9 +353,10 @@ The backend ignores `.env` and dependency directories through [backend/.gitignor
 ## 8. Current limitations
 
 - Certificate output is currently rendered by the frontend and has no dedicated persistence API.
-- Production deployment, hosted MongoDB, and live multi-user Socket.IO testing require external hosting configuration.
+- Video playback is simulated, course modules/videos are not managed through a persistent upload workflow, and course-material entries have no downloadable files.
+- Password recovery pages explicitly report that reset-token storage and email delivery are not configured.
+- Production deployment, hosted MongoDB, transaction behavior against Atlas, and live multi-user Socket.IO testing require provider configuration and have not been verified from this repository.
 - Existing courses must be linked to a unique faculty account before that faculty member can review their submissions. Run `npm run link:course-instructors` and review skipped records.
-- The frontend production bundle currently emits a large-chunk warning; the build still succeeds.
 - `mock-api/db.json` may be removed after the legacy import has been reviewed and any required unmatched records have been handled.
 
 ## 9. Definition of done
@@ -355,8 +368,9 @@ For a normal feature or bug fix:
 - Use `socketClient.js` for realtime messaging and notification delivery.
 - Preserve frontend role protection and backend authorization.
 - Keep secrets in environment files; update `.env.example` when a required variable changes.
-- Run `npm run lint` and `npm run build` from `academiax-frontend` when frontend code changes.
-- Run backend syntax and route-loading checks when backend code changes.
+- Run `npm run lint`, `npm run build`, and `npm audit` from `academiax-frontend` when frontend code changes.
+- Run `npm audit` and syntax checks on backend source when backend code changes.
 - Check API-dependent behavior with MongoDB and Express on the configured backend port.
+- Follow [docs/verification.md](docs/verification.md) for role, persistence, transaction, realtime, and production smoke checks.
 - Run `npm run import:submissions` from `backend` only after confirming MongoDB is connected and reviewing the script output.
 - Update this document when architecture, routes, data contracts, persistence, ports, or required environment variables change.

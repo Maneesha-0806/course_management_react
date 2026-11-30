@@ -1,52 +1,40 @@
-import { useCourses } from "../context/CourseContext";
-import CourseCard from "../components/CourseCard";
-import { Box, Grid, Heading, Text, Flex, Spinner } from '@chakra-ui/react';
+import { useCourses } from '../context/CourseContext';
+import CourseCard from '../components/CourseCard';
 
 function Courses() {
-  // Extract data from the global CourseContext
   const { courses, loading, error } = useCourses();
 
   if (loading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="blue.500" />
-        <Text ml={4}>Loading course catalog...</Text>
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading course catalog...</div>;
   }
 
   if (error) {
-    return (
-      <Box maxW="container.xl" mx="auto" py={10} textAlign="center">
-        <Text color="red.500" fontSize="lg">{error}</Text>
-      </Box>
-    );
+    return <main className="container page page--center"><p className="text-danger" role="alert">{error}</p></main>;
   }
 
   return (
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-      <Heading mb={2} color="gray.800">Course Catalog</Heading>
-      <Text color="gray.500" mb={8}>Discover and enroll in our latest courses.</Text>
-      
-      {!loading && !error && courses.length > 0 ? (
-        <Grid templateColumns={{ base: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' }} gap={6}>
+    <main className="container container--xl page">
+      <h1 className="page-title">Course Catalog</h1>
+      <p className="page-subtitle">Discover and enroll in our latest courses.</p>
+      {courses.length > 0 ? (
+        <div className="grid grid--three">
           {courses.map((course) => (
             <CourseCard
               key={course._id || course.id}
               id={course._id || course.id}
-              title={course.title || course.courseName} // Fallback to handle both schemas
+              title={course.title || course.courseName}
               description={course.description || course.overview}
               category={course.category}
               imageUrl={course.image || course.imageUrl}
             />
           ))}
-        </Grid>
+        </div>
       ) : (
-        <Box textAlign="center" py={10} bg="gray.50" borderRadius="md">
-          <Text color="gray.500">No courses available at the moment.</Text>
-        </Box>
+        <div className="card card__body page--center surface-light">
+          <p>No courses available at the moment.</p>
+        </div>
       )}
-    </Box>
+    </main>
   );
 }
 

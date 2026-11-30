@@ -1,104 +1,65 @@
+import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useCourses } from '../context/CourseContext';
 import { useAuth } from '../context/AuthContext';
-import { 
-  Box, Heading, Table, Thead, Tbody, Tr, Th, Td, 
-  Button, Flex, Badge, Text, Spinner
-} from '@chakra-ui/react';
 
 const AdminCourses = () => {
   const { courses, loading, deleteCourse } = useCourses();
   const { user } = useAuth();
-
-  // Define who has permission to see management buttons
+  const [error, setError] = useState('');
   const canManageCourses = user?.role === 'admin' || user?.role === 'faculty';
 
   const handleDelete = async (id, title) => {
     if (window.confirm(`Are you sure you want to delete "${title}"?`)) {
-      await deleteCourse(id);
+      const result = await deleteCourse(id);
+      if (!result.success) setError(result.message || 'Unable to delete this course.');
+      else setError('');
     }
   };
 
   if (loading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="teal.500" />
-        <Text ml={4}>Loading courses...</Text>
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading courses...</div>;
   }
 
   return (
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-      <Flex justify="space-between" align="center" mb={8} wrap="wrap" gap={4}>
-        <Box>
-          <Heading mb={2}>Manage Courses</Heading>
-          <Text color="gray.500">Create, edit, and remove courses from the catalog.</Text>
-        </Box>
-        
-        {/* Hide Add button if the user is not Admin/Faculty */}
-        {canManageCourses && (
-          <Button as={RouterLink} to="/admin/courses/new" colorScheme="teal" shadow="md">
-            + Add New Course
-          </Button>
-        )}
-      </Flex>
-
-      <Box overflowX="auto" bg="white" shadow="sm" borderRadius="md" border="1px" borderColor="gray.200">
-        <Table variant="simple">
-          <Thead bg="gray.50">
-            <Tr>
-              <Th>Course Title</Th>
-              <Th>Category</Th>
-              <Th>Instructor</Th>
-              <Th>Status</Th>
-              {canManageCourses && <Th textAlign="right">Actions</Th>}
-            </Tr>
-          </Thead>
-          <Tbody>
-            {courses.length > 0 ? (
-              courses.map((course) => {
-                // Support both MongoDB's _id and legacy mock data id
-                const courseId = course._id || course.id; 
-                
-                return (
-                  <Tr key={courseId}>
-                    <Td fontWeight="bold" color="gray.800">
-                      {course.title || course.courseName || "Untitled Course"}
-                    </Td>
-                    <Td>{course.category}</Td>
-                    <Td>{course.instructor}</Td>
-                    <Td>
-                      <Badge colorScheme={course.status === 'Active' ? 'green' : 'gray'}>
-                        {course.status || 'Active'}
-                      </Badge>
-                    </Td>
-                    
-                    {/* Hide Edit and Delete buttons if user is not Admin/Faculty */}
-                    {canManageCourses && (
-                      <Td textAlign="right">
-                        <Button as={RouterLink} to={`/admin/courses/${courseId}/edit`} size="sm" colorScheme="blue" mr={2}>
-                          Edit
-                        </Button>
-                        <Button size="sm" colorScheme="red" onClick={() => handleDelete(courseId, course.title || course.courseName)}>
-                          Delete
-                        </Button>
-                      </Td>
-                    )}
-                  </Tr>
-                );
-              })
-            ) : (
-              <Tr>
-                <Td colSpan={canManageCourses ? 5 : 4} textAlign="center" py={6} color="gray.500">
-                  No courses found in the database.
-                </Td>
-              </Tr>
+    <main className="container container--xl page">
+      <div className="row row--between row--wrap" style={{ marginBottom: '2rem' }}>
+        <div>
+          <h1 className="page-title">Manage Courses</h1>
+          <p className="page-subtitle" style={{ marginBottom: 0 }}>Create, edit, and remove courses from the catalog.</p>
+        </div>
+        {canManageCourses && <RouterLink className="button" to="/admin/courses/new">+ Add New Course</RouterLink>}
+      </div>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="table-wrap surface-light">
+        <table className="data-table">
+          <thead><tr><th>Course Title</th><th>Category</th><th>Instructor</th><th>Status</th>{canManageCourses && <th>Actions</th>}</tr></thead>
+          <tbody>
+            {courses.length > 0 ? courses.map((course) => {
+              const courseId = course._id || course.id;
+              return (
+                <tr key={courseId}>
+                  <td><strong>{course.title || course.courseName || 'Untitled Course'}</strong></td>
+                  <td>{course.category || 'General'}</td>
+                  <td>{course.instructor || 'Not assigned'}</td>
+                  <td><span className={`badge ${course.status === 'Active' ? 'badge--green' : ''}`}>{course.status || 'Active'}</span></td>
+                  {canManageCourses && (
+                    <td>
+                      <div className="row row--wrap">
+                        <RouterLink className="button button--blue button--small" to={`/admin/courses/${courseId}/edit`}>Edit</RouterLink>
+                        <button className="button button--danger button--small" type="button" onClick={() => handleDelete(courseId, course.title || course.courseName)}>Delete</button>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            }) : (
+              <tr><td colSpan={canManageCourses ? 5 : 4} style={{ textAlign: 'center' }}>No courses found in the database.</td></tr>
             )}
-          </Tbody>
-        </Table>
-      </Box>
-    </Box>
+          </tbody>
+        </table>
+      </div>
+    </main>
   );
 };
 

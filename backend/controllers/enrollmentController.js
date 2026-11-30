@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 const Enrollment = require("../models/Enrollment");
 const Course = require("../models/Course");
+const { canManageCourse, ownedCourseIds } = require("../utils/courseAccess");
+
+const ACTIVE_STATUSES = ["active", "completed"];
 
 // Activity 2: Enroll in a course
 async function enrollCourse(req, res, next) {
@@ -79,7 +82,8 @@ async function getMyCourses(req, res, next) {
     }
 
     const enrollments = await Enrollment.find({
-      student: studentId
+      student: studentId,
+      status: { $in: ACTIVE_STATUSES }
     })
       .populate("course")
       .sort({ enrolledAt: -1 });
@@ -96,12 +100,17 @@ async function getMyCourses(req, res, next) {
 
 async function getAllEnrollments(req, res, next) {
   try {
-    const filter = {};
+    const filter = { status: { $in: ACTIVE_STATUSES } };
     if (req.query.courseId) {
       if (!mongoose.isValidObjectId(req.query.courseId)) {
         return res.status(400).json({ message: "Invalid course ID" });
       }
+      if (!(await canManageCourse(req.user, req.query.courseId))) {
+        return res.status(403).json({ message: "You can only view enrollments for your own courses" });
+      }
       filter.course = req.query.courseId;
+    } else if (req.user.role === "faculty") {
+      filter.course = { $in: await ownedCourseIds(req.user.sub) };
     }
 
     const enrollments = await Enrollment.find(filter)
@@ -125,14 +134,15 @@ async function removeEnrollment(req, res, next) {
       return res.status(400).json({ message: "Invalid enrollment ID" });
     }
 
-    const enrollment = await Enrollment.findByIdAndUpdate(
-      req.params.enrollmentId,
-      { status: "withdrawn" },
-      { new: true }
-    );
+    const enrollment = await Enrollment.findById(req.params.enrollmentId);
     if (!enrollment) {
       return res.status(404).json({ message: "Enrollment not found" });
     }
+    if (!(await canManageCourse(req.user, enrollment.course))) {
+      return res.status(403).json({ message: "You can only manage enrollments in your own courses" });
+    }
+    enrollment.status = "withdrawn";
+    await enrollment.save();
 
     return res.status(200).json({
       message: "Enrollment removed successfully"

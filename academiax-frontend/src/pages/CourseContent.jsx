@@ -1,153 +1,84 @@
 import { useParams, Link as RouterLink } from 'react-router-dom';
 import { useCourses } from '../context/CourseContext';
 import { useEnrollments } from '../context/EnrollmentContext';
-import { 
-  Box, Flex, Heading, Text, Button, VStack, Spinner, 
-  Progress, Card, CardBody, Badge, Divider 
-} from '@chakra-ui/react';
 
 const CourseContent = () => {
-  // 1. Get the URL parameter that App.jsx defines for this route (/learning/:courseId)
   const { courseId } = useParams();
   const { courses = [], loading, error } = useCourses() || {};
   const { enrollments = [], loading: enrollmentsLoading } = useEnrollments() || {};
 
-  const safeCourses = Array.isArray(courses) ? courses : [];
-  const safeEnrollments = Array.isArray(enrollments) ? enrollments : [];
-
-  // 2. Handle Loading & Error States
   if (loading || enrollmentsLoading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="blue.500" />
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading course content...</div>;
   }
 
   if (error) {
-    return (
-      <Box p={10} textAlign="center">
-        <Text color="red.500" fontSize="lg">{error}</Text>
-      </Box>
-    );
+    return <main className="container page page--center"><p className="text-danger" role="alert">{error}</p></main>;
   }
 
-  // 3. Find the course from the global API data
-  const course = safeCourses.find((c) => String(c._id || c.id) === String(courseId));
-
+  const course = courses.find((item) => String(item._id || item.id) === String(courseId));
   if (!course) {
     return (
-      <Box p={10} textAlign="center">
-        <Heading size="lg" mb={4}>Course Not Found</Heading>
-        <Text color="gray.500" mb={6}>We couldn't find the learning content you requested.</Text>
-        <Button as={RouterLink} to="/dashboard" colorScheme="blue">
-          Back to Dashboard
-        </Button>
-      </Box>
+      <main className="container container--md page page--center">
+        <h1 className="page-title">Course Not Found</h1>
+        <p className="page-subtitle">We couldn't find the learning content you requested.</p>
+        <RouterLink className="button button--blue" to="/dashboard">Back to Dashboard</RouterLink>
+      </main>
     );
   }
 
   const resolvedCourseId = course._id || course.id;
-  const enrollment = safeEnrollments.find((item) => (
-    String(item.course?._id || item.course?.id || item.course) === String(resolvedCourseId)
-  ));
+  const enrollment = enrollments.find((item) => String(item.course?._id || item.course?.id || item.course) === String(resolvedCourseId));
   if (!enrollment) {
     return (
-      <Box p={10} textAlign="center">
-        <Heading size="lg" mb={4}>Enrollment required</Heading>
-        <Text color="gray.500" mb={6}>Enroll in this course before opening its learning roadmap.</Text>
-        <Button as={RouterLink} to={`/courses/${resolvedCourseId}`} colorScheme="blue">View Course</Button>
-      </Box>
+      <main className="container container--md page page--center">
+        <h1 className="page-title">Enrollment required</h1>
+        <p className="page-subtitle">Enroll in this course before opening its learning roadmap.</p>
+        <RouterLink className="button button--blue" to={`/courses/${resolvedCourseId}`}>View Course</RouterLink>
+      </main>
     );
   }
 
-  const progress = Number(enrollment.progress) || 0;
+  const progress = Math.min(Math.max(Number(enrollment.progress) || 0, 0), 100);
   const modules = Array.isArray(course.modules) ? course.modules : [];
 
-  // 4. Render the Chakra UI Learning Roadmap
   return (
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-
-      {/* Header Section */}
-      <Box mb={8}>
-        <Flex justify="space-between" align="flex-start" wrap="wrap" gap={4}>
-          <Box>
-            <Badge colorScheme="green" mb={3} px={2} py={1} borderRadius="md">
-              Active Enrollment
-            </Badge>
-            <Heading size="xl" color="gray.800">
-              {course.title || course.courseName || 'Untitled Course'}
-            </Heading>
-            <Text color="gray.500" mt={2} fontSize="lg">
-              Instructor: {course.instructor || 'Instructor not assigned'}
-            </Text>
-          </Box>
-
-          {/* Optional link to course materials */}
-          <Button as={RouterLink} to={`/materials?course=${resolvedCourseId}`} variant="outline" colorScheme="blue">
-            Course Materials
-          </Button>
-        </Flex>
-
-        {/* Progress Bar Widget */}
-        <Box mt={8} bg="white" p={5} borderRadius="lg" shadow="sm" border="1px" borderColor="gray.200">
-          <Flex justify="space-between" mb={2}>
-            <Text fontWeight="bold" fontSize="sm" color="gray.600" textTransform="uppercase">
-              Course Progress
-            </Text>
-            <Text fontWeight="bold" fontSize="sm" color="blue.600">{progress}%</Text>
-          </Flex>
-          <Progress value={progress} colorScheme="blue" borderRadius="full" size="sm" />
-        </Box>
-      </Box>
-
-      <Divider mb={8} />
-
-      {/* Module Roadmap Area */}
-      <Heading size="lg" mb={6} color="gray.700">Learning Roadmap</Heading>
-
-      <VStack align="stretch" spacing={4}>
-        {modules.length > 0 ? (
-          modules.map((module, index) => {
-            const moduleId = module.id || `m${index + 1}`;
-            const moduleTitle = module.title || module;
-
-            return (
-              <Card key={moduleId} shadow="sm" _hover={{ shadow: 'md', transform: 'translateY(-2px)' }} transition="all 0.2s ease-in-out">
-                <CardBody p={6}>
-                  <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-
-                    <Box>
-                      <Text color="gray.500" fontSize="sm" fontWeight="bold" mb={1} letterSpacing="wide">
-                        MODULE {index + 1} {module.duration && `• ${module.duration}`}
-                      </Text>
-                      <Heading size="md" color="gray.800">{moduleTitle}</Heading>
-                    </Box>
-
-                    {/* Links to the VideoPlayer page for this specific module */}
-                    <Button
-                      as={RouterLink}
-                      to={`/learning/${resolvedCourseId}/video/${moduleId}`}
-                      colorScheme={index === 0 ? 'blue' : 'gray'}
-                      variant={index === 0 ? 'solid' : 'outline'}
-                      px={8}
-                    >
-                      {index === 0 ? 'Resume' : 'Start'}
-                    </Button>
-
-                  </Flex>
-                </CardBody>
-              </Card>
-            );
-          })
-        ) : (
-          <Box p={6} textAlign="center" bg="gray.50" borderRadius="md">
-            <Text color="gray.500">The instructor has not uploaded any modules yet.</Text>
-          </Box>
-        )}
-      </VStack>
-
-    </Box>
+    <main className="container container--xl page">
+      <header className="row row--between row--start row--wrap" style={{ marginBottom: '2rem' }}>
+        <div>
+          <span className="badge badge--green">Active Enrollment</span>
+          <h1 className="page-title" style={{ marginTop: '.8rem' }}>{course.title || course.courseName || 'Untitled Course'}</h1>
+          <p className="text-muted">Instructor: {course.instructor || 'Instructor not assigned'}</p>
+        </div>
+        <RouterLink className="button button--outline" to={`/materials?course=${resolvedCourseId}`}>Course Materials</RouterLink>
+      </header>
+      <section className="card card__body" style={{ marginBottom: '2rem' }} aria-label="Course progress">
+        <div className="row row--between">
+          <strong>Course Progress</strong><strong>{progress}%</strong>
+        </div>
+        <div className="progress-track" style={{ marginTop: '.75rem' }}><span style={{ width: `${progress}%` }} /></div>
+      </section>
+      <hr className="divider" />
+      <h2 style={{ marginBlock: '2rem 1rem' }}>Learning Roadmap</h2>
+      <div className="stack">
+        {modules.length > 0 ? modules.map((module, index) => {
+          const moduleId = module.id || `m${index + 1}`;
+          const moduleTitle = module.title || module;
+          return (
+            <article className="card card__body" key={moduleId}>
+              <div className="row row--between row--wrap">
+                <div>
+                  <p className="text-muted"><strong>MODULE {index + 1}</strong>{module.duration && ` • ${module.duration}`}</p>
+                  <h3>{moduleTitle}</h3>
+                </div>
+                <RouterLink className={`button ${index === 0 ? 'button--blue' : 'button--outline'}`} to={`/learning/${resolvedCourseId}/video/${moduleId}`}>
+                  {index === 0 ? 'Resume' : 'Start'}
+                </RouterLink>
+              </div>
+            </article>
+          );
+        }) : <div className="card card__body"><p className="text-muted">The instructor has not uploaded any modules yet.</p></div>}
+      </div>
+    </main>
   );
 };
 

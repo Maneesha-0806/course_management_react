@@ -1,17 +1,10 @@
 import { useSearchParams, Link } from 'react-router-dom';
 import { useEnrollments } from '../context/EnrollmentContext';
 import { useCourses } from '../context/CourseContext';
-import { Button, Container, Heading, List, ListItem, Text, Flex } from '@chakra-ui/react';
 
 const courseMaterials = {
-  fs202: {
-    title: 'Full Stack Development',
-    materials: ['React setup guide', 'REST API checklist', 'MongoDB schema worksheet']
-  },
-  '6OqU1TM2-fw': {
-    title: 'Data Structures',
-    materials: ['Complexity reference sheet', 'Tree traversal exercises', 'Graph algorithms worksheet']
-  }
+  fs202: { title: 'Full Stack Development', materials: ['React setup guide', 'REST API checklist', 'MongoDB schema worksheet'] },
+  '6OqU1TM2-fw': { title: 'Data Structures', materials: ['Complexity reference sheet', 'Tree traversal exercises', 'Graph algorithms worksheet'] }
 };
 
 const CourseMaterials = () => {
@@ -30,25 +23,34 @@ const CourseMaterials = () => {
   ));
 
   if (loading || coursesLoading) {
-    return <Container maxW="container.md" py={16} textAlign="center"><Text>Loading materials...</Text></Container>;
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading materials...</div>;
   }
 
   if (!course || !isEnrolled) {
     return (
-      <Container maxW="container.md" py={16} textAlign="center"><Heading>{course ? 'Enrollment required' : 'Materials not found'}</Heading><Text color="gray.400" mt={3}>Choose an enrolled course from your learning roadmap to view its materials.</Text><Button as={Link} to="/my-courses" mt={6}>Back to My Courses</Button></Container>
+      <main className="container container--md page page--center">
+        <h1 className="page-title">{course ? 'Enrollment required' : 'Materials not found'}</h1>
+        <p className="page-subtitle">Choose an enrolled course from your learning roadmap to view its materials.</p>
+        <Link className="button" to="/my-courses">Back to My Courses</Link>
+      </main>
     );
   }
 
   return (
-    <Container maxW="container.lg" py={10}>
-      <Button as={Link} to={`/learning/${courseId}`} variant="link" mb={6}>Back to Roadmap</Button>
-      <Heading size="lg">{course.title} Materials</Heading><Text color="gray.400" mt={2} mb={6}>Reference files and worksheets for this course.</Text>
-      <List borderWidth="1px" borderColor="whiteAlpha.200" rounded="lg" overflow="hidden">
+    <main className="container container--lg page">
+      <Link className="button button--link" to={`/learning/${courseId}`}>Back to Roadmap</Link>
+      <h1 className="page-title" style={{ marginTop: '1.5rem' }}>{course.title} Materials</h1>
+      <p className="page-subtitle">Reference files and worksheets for this course.</p>
+      <ul className="card" style={{ listStyle: 'none', padding: 0 }}>
         {course.materials.map((material) => (
-          <ListItem key={material} p={4} borderBottomWidth="1px" borderColor="whiteAlpha.200"><Flex justify="space-between" align="center" gap={4}><Text>{material}</Text><Button size="sm" variant="outline" isDisabled>Download soon</Button></Flex></ListItem>
+          <li className="row row--between row--wrap" key={material} style={{ padding: '1rem', borderBottom: '1px solid var(--border)' }}>
+            <span>{material}</span>
+            <button className="button button--outline button--small" type="button" disabled title="Download links are not configured for this item">Download soon</button>
+          </li>
         ))}
-      </List>
-    </Container>
+      </ul>
+      <p className="text-muted">These entries are placeholders; downloadable files must be uploaded and linked before launch.</p>
+    </main>
   );
 };
 

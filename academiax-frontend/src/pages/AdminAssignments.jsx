@@ -1,187 +1,104 @@
 import { useState } from 'react';
 import { useSubmissions } from '../context/SubmissionContext';
-import { 
-  Box, Heading, Text, Table, Thead, Tbody, Tr, Th, Td, 
-  Badge, Button, Flex, Spinner, Modal, ModalOverlay, 
-  ModalContent, ModalHeader, ModalFooter, ModalBody, 
-  ModalCloseButton, FormControl, FormLabel, Input, Textarea, useDisclosure 
-} from '@chakra-ui/react';
 
 const AdminAssignments = () => {
-  // Pull all submissions and the grading function from our context
   const { submissions = [], loading, gradeSubmission } = useSubmissions() || {};
-
-  // Chakra UI hook for managing the Modal open/close state
-  const { isOpen, onOpen, onClose } = useDisclosure();
-
-  // Local state for the grading form
   const [selectedSubmission, setSelectedSubmission] = useState(null);
-  const [grade, setGrade] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [grade, setGrade] = useState('');
+  const [feedback, setFeedback] = useState('');
   const [isSaving, setIsSaving] = useState(false);
-
+  const [error, setError] = useState('');
   const safeSubmissions = Array.isArray(submissions) ? submissions : [];
 
-  if (loading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="teal.500" />
-        <Text ml={4}>Loading student submissions...</Text>
-      </Flex>
-    );
-  }
-
-  // Open the modal and populate the form with existing data (if any)
-  const handleOpenGrading = (submission) => {
-    setSelectedSubmission(submission);
-    setGrade(submission?.grade || "");
-    setFeedback(submission?.feedback || "");
-    onOpen();
+  const closeGrading = () => {
+    setSelectedSubmission(null);
+    setGrade('');
+    setFeedback('');
+    setError('');
   };
 
-  // Submit the PUT request to the API
-  const handleSaveGrade = async () => {
-    if (!selectedSubmission) return;
+  const handleOpenGrading = (submission) => {
+    setSelectedSubmission(submission);
+    setGrade(submission?.grade || '');
+    setFeedback(submission?.feedback || '');
+    setError('');
+  };
 
+  const handleSaveGrade = async (event) => {
+    event.preventDefault();
+    if (!selectedSubmission) return;
     const trimmedGrade = grade.trim();
     const trimmedFeedback = feedback.trim();
-
     if (!trimmedGrade || !trimmedFeedback) {
-      alert("Please provide both a grade and feedback before saving.");
+      setError('Please provide both a grade and feedback before saving.');
       return;
     }
 
     setIsSaving(true);
-
-    const result = await gradeSubmission(selectedSubmission._id, {
-      grade: trimmedGrade,
-      feedback: trimmedFeedback
-    });
-
+    const result = await gradeSubmission(selectedSubmission._id, { grade: trimmedGrade, feedback: trimmedFeedback });
     setIsSaving(false);
-    if (result.success) {
-      onClose();
-      setSelectedSubmission(null);
-      setGrade("");
-      setFeedback("");
-    } else {
-      alert("Failed to save grade. Please try again.");
-    }
+    if (result.success) closeGrading();
+    else setError(result.message || 'Failed to save grade. Please try again.');
   };
 
+  if (loading) {
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading student submissions...</div>;
+  }
+
   return (
-    <Box maxW="container.xl" mx="auto" py={10} px={4}>
-      <Heading mb={2}>Review Assignments</Heading>
-      <Text color="gray.500" mb={8}>Evaluate student submissions and provide feedback.</Text>
+    <main className="container container--xl page">
+      <h1 className="page-title">Review Assignments</h1>
+      <p className="page-subtitle">Evaluate student submissions and provide feedback.</p>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead><tr><th>Student</th><th>Course</th><th>Assignment</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {safeSubmissions.length ? safeSubmissions.slice().reverse().map((submission) => (
+              <tr key={submission._id}>
+                <td><strong>{submission.student?.name || 'Unknown student'}</strong></td>
+                <td>{submission.course?.title || 'Unassigned course'}</td>
+                <td>
+                  <strong>{submission.assignmentTitle || 'Untitled assignment'}</strong>
+                  <div className="text-muted">Submitted: {submission.createdAt ? new Date(submission.createdAt).toLocaleDateString() : 'Date unavailable'}</div>
+                </td>
+                <td><span className={`badge ${submission.status === 'Graded' ? 'badge--green' : 'badge--amber'}`}>{submission.status || 'Pending'}</span></td>
+                <td><button className="button button--small" type="button" onClick={() => handleOpenGrading(submission)}>{submission.status === 'Graded' ? 'Edit Grade' : 'Grade'}</button></td>
+              </tr>
+            )) : <tr><td colSpan={5} style={{ textAlign: 'center' }}>No submissions found.</td></tr>}
+          </tbody>
+        </table>
+      </div>
 
-      <Box overflowX="auto" bg="white" shadow="sm" borderRadius="md" border="1px" borderColor="gray.200">
-        <Table variant="simple">
-          <Thead bg="gray.50">
-            <Tr>
-              <Th>Student</Th>
-              <Th>Course</Th>
-              <Th>Assignment</Th>
-              <Th>Status</Th>
-              <Th>Action</Th>
-            </Tr>
-          </Thead>
-          <Tbody>
-            {safeSubmissions.length > 0 ? (
-              safeSubmissions
-                .slice()
-                .reverse()
-                .map((sub) => (
-                  <Tr key={sub._id}>
-                    <Td fontWeight="bold">{sub.student?.name || 'Unknown student'}</Td>
-                    <Td>{sub.course?.title || 'Unassigned course'}</Td>
-                    <Td>
-                      <Text fontWeight="medium">{sub.assignmentTitle || 'Untitled assignment'}</Text>
-                      <Text fontSize="xs" color="gray.500">
-                        Submitted: {sub.createdAt ? new Date(sub.createdAt).toLocaleDateString() : 'Date unavailable'}
-                      </Text>
-                    </Td>
-                    <Td>
-                      <Badge colorScheme={sub.status === 'Graded' ? 'green' : 'yellow'}>
-                        {sub.status || 'Pending'}
-                      </Badge>
-                    </Td>
-                    <Td>
-                      <Button 
-                        size="sm" 
-                        colorScheme={sub.status === 'Graded' ? 'gray' : 'teal'}
-                        onClick={() => handleOpenGrading(sub)}
-                      >
-                        {sub.status === 'Graded' ? 'Edit Grade' : 'Grade'}
-                      </Button>
-                    </Td>
-                  </Tr>
-                ))
-            ) : (
-              <Tr>
-                <Td colSpan={5} textAlign="center" py={6} color="gray.500">
-                  No submissions found.
-                </Td>
-              </Tr>
-            )}
-          </Tbody>
-        </Table>
-      </Box>
-
-      {/* Grading Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="lg">
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Grade Submission</ModalHeader>
-          <ModalCloseButton />
-          
-          <ModalBody>
-            {selectedSubmission && (
-              <Box mb={6} p={4} bg="gray.50" borderRadius="md">
-                <Text fontSize="sm" color="gray.500" fontWeight="bold" textTransform="uppercase">
-                  Student Submission
-                </Text>
-                {/* Displaying the exact content the student submitted */}
-                <Text mt={2} whiteSpace="pre-wrap">{selectedSubmission.content}</Text>
-              </Box>
-            )}
-
-            <FormControl isRequired mb={4}>
-              <FormLabel>Grade / Score</FormLabel>
-              <Input 
-                placeholder="e.g., 95/100 or A" 
-                value={grade}
-                onChange={(e) => setGrade(e.target.value)}
-              />
-            </FormControl>
-
-            <FormControl isRequired>
-              <FormLabel>Feedback</FormLabel>
-              <Textarea 
-                placeholder="Provide constructive feedback..." 
-                rows={4}
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-              />
-            </FormControl>
-          </ModalBody>
-
-          <ModalFooter>
-            <Button variant="ghost" mr={3} onClick={onClose}>
-              Cancel
-            </Button>
-            <Button 
-              colorScheme="teal" 
-              onClick={handleSaveGrade} 
-              isLoading={isSaving}
-              loadingText="Saving..."
-            >
-              Save Grade
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-
-    </Box>
+      {selectedSubmission && (
+        <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeGrading(); }}>
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="grading-title">
+            <header className="modal__header">
+              <h2 id="grading-title">Grade Submission</h2>
+              <button className="button button--ghost" type="button" onClick={closeGrading} aria-label="Close grading dialog">Close</button>
+            </header>
+            <div className="card card__body" style={{ marginBlock: '1.25rem', whiteSpace: 'pre-wrap' }}>
+              <strong className="text-muted">Student Submission</strong>
+              <p>{selectedSubmission.content}</p>
+            </div>
+            <form className="form" onSubmit={handleSaveGrade}>
+              <label className="field">
+                <span>Grade / Score</span>
+                <input className="input" placeholder="e.g., 95/100 or A" required value={grade} onChange={(event) => setGrade(event.target.value)} />
+              </label>
+              <label className="field">
+                <span>Feedback</span>
+                <textarea className="textarea" placeholder="Provide constructive feedback..." rows={4} required value={feedback} onChange={(event) => setFeedback(event.target.value)} />
+              </label>
+              {error && <p className="alert" role="alert">{error}</p>}
+              <footer className="modal__footer">
+                <button className="button button--ghost" type="button" onClick={closeGrading}>Cancel</button>
+                <button className="button" type="submit" disabled={isSaving}>{isSaving ? 'Saving...' : 'Save Grade'}</button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+    </main>
   );
 };
 

@@ -1,86 +1,41 @@
 import { useNotifications } from '../context/NotificationContext';
-import { 
-  Box, Heading, Text, VStack, Card, CardBody, 
-  Flex, Badge, Button, Spinner, Alert
-} from '@chakra-ui/react';
 
 const Notifications = () => {
   const { notifications, loading, error, markAsRead } = useNotifications();
 
   if (loading) {
-    return (
-      <Flex justify="center" align="center" minH="50vh">
-        <Spinner size="xl" color="blue.500" />
-        <Text ml={4}>Loading notifications...</Text>
-      </Flex>
-    );
+    return <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading notifications...</div>;
   }
 
-  // Sort notifications so Unread items appear first, then newest first
   const sortedNotifications = [...notifications].sort((a, b) => {
-    if (Boolean(a.readAt) === Boolean(b.readAt)) {
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    }
+    if (Boolean(a.readAt) === Boolean(b.readAt)) return new Date(b.createdAt) - new Date(a.createdAt);
     return a.readAt ? 1 : -1;
   });
 
   return (
-    <Box maxW="container.md" mx="auto" py={10} px={4}>
-      <Heading mb={2} color="gray.800">Notifications</Heading>
-      <Text color="gray.500" mb={8}>Stay updated on your course progress and grades.</Text>
-      {error && <Alert status="error" mb={6}>{error}</Alert>}
-
-      <VStack spacing={4} align="stretch">
-        {sortedNotifications.length > 0 ? (
-          sortedNotifications.map((notif) => (
-            <Card 
-              key={notif._id}
-              shadow="sm" 
-              borderLeft="4px solid" 
-              borderColor={notif.readAt ? "gray.300" : "blue.500"}
-              bg={notif.readAt ? "white" : "blue.50"}
-              transition="all 0.2s"
-            >
-              <CardBody>
-                <Flex justify="space-between" align="center" wrap="wrap" gap={4}>
-                  <Box flex="1">
-                    <Flex align="center" mb={2}>
-                      {!notif.readAt && (
-                        <Badge colorScheme="blue" mr={2}>New</Badge>
-                      )}
-                      <Text fontSize="sm" color="gray.500">
-                        {new Date(notif.createdAt).toLocaleDateString('en-US', {
-                          month: 'short', day: 'numeric', year: 'numeric'
-                        })}
-                      </Text>
-                    </Flex>
-                    
-                    <Text fontWeight={notif.readAt ? "normal" : "bold"} color="gray.800">
-                      {notif.message}
-                    </Text>
-                  </Box>
-                  
-                  {!notif.readAt && (
-                    <Button 
-                      size="sm" 
-                      colorScheme="blue" 
-                      variant="outline"
-                      onClick={() => markAsRead(notif._id)}
-                    >
-                      Mark as Read
-                    </Button>
-                  )}
-                </Flex>
-              </CardBody>
-            </Card>
-          ))
-        ) : (
-          <Box p={6} textAlign="center" bg="gray.50" borderRadius="md">
-            <Text color="gray.500">You're all caught up! No new notifications.</Text>
-          </Box>
-        )}
-      </VStack>
-    </Box>
+    <main className="container container--md page">
+      <h1 className="page-title">Notifications</h1>
+      <p className="page-subtitle">Stay updated on your course progress and grades.</p>
+      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="stack">
+        {sortedNotifications.length ? sortedNotifications.map((notification) => (
+          <article className="card card__body" key={notification._id} style={{ borderLeft: `4px solid ${notification.readAt ? '#64748b' : '#3b82f6'}` }}>
+            <div className="row row--between row--wrap">
+              <div>
+                <div className="row">
+                  {!notification.readAt && <span className="badge">New</span>}
+                  <span className="text-muted">{new Date(notification.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                </div>
+                <p style={{ fontWeight: notification.readAt ? 400 : 700 }}>{notification.message}</p>
+              </div>
+              {!notification.readAt && (
+                <button className="button button--outline button--small" type="button" onClick={() => markAsRead(notification._id)}>Mark as Read</button>
+              )}
+            </div>
+          </article>
+        )) : <div className="card card__body page--center"><p className="text-muted">You're all caught up! No new notifications.</p></div>}
+      </div>
+    </main>
   );
 };
 

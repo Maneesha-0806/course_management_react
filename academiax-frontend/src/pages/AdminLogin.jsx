@@ -1,7 +1,6 @@
 import { useState, useContext } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
-import { Alert, Box, Button, Container, FormControl, FormLabel, Heading, Input, Link as ChakraLink, Stack, Text } from '@chakra-ui/react';
 
 const AdminLogin = () => {
   const [email, setEmail] = useState('');
@@ -11,14 +10,13 @@ const AdminLogin = () => {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setIsLoading(true);
-    
     setError('');
     const result = await login(email, password, 'admin');
-    
     setIsLoading(false);
+
     if (result.success) {
       navigate('/admin/dashboard');
     } else {
@@ -27,25 +25,31 @@ const AdminLogin = () => {
   };
 
   return (
-    <Container maxW="md" py={12}><Box bg="gray.800" rounded="lg" p={8} borderTopWidth="4px" borderColor="red.400"><Heading size="md" textAlign="center" mb={8} color="red.300">Faculty / Admin Login</Heading>
-      {error && <Alert status="error" mb={5}>{error}</Alert>}
-        <form onSubmit={handleSubmit}>
-          <Stack spacing={5}><FormControl isRequired><FormLabel>Institutional Email</FormLabel><Input 
-              type="email" 
-              placeholder="faculty@academiax.edu" 
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              /></FormControl><FormControl isRequired><FormLabel>Password</FormLabel><Input 
-              type="password" 
-              placeholder="••••••••" 
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              /></FormControl><Button type="submit" width="full" colorScheme="red" isDisabled={isLoading}>
+    <main className="container container--sm page">
+      <section className="card card__body card__body--large" style={{ borderTop: '4px solid #f87171' }}>
+        <h1 className="page-title" style={{ textAlign: 'center', color: '#fca5a5', marginBottom: '1.5rem' }}>Faculty / Admin Login</h1>
+        {error && <p className="alert" role="alert">{error}</p>}
+        <form className="form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span>Institutional Email</span>
+            <input className="input" type="email" autoComplete="email" placeholder="faculty@academiax.edu" required value={email} onChange={(event) => setEmail(event.target.value)} />
+          </label>
+          <label className="field">
+            <span>Password</span>
+            <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} />
+          </label>
+          <button className="button button--danger button--full" type="submit" disabled={isLoading}>
             {isLoading ? 'Authenticating...' : 'Secure Login'}
-          </Button></Stack>
+          </button>
         </form>
-        <Stack textAlign="center" mt={6} spacing={2} fontSize="sm" color="gray.400"><Text>New Faculty? <ChakraLink as={Link} to="/admin/register" color="red.300">Register with Invite Code</ChakraLink></Text><Text>Forgot password? <ChakraLink as={Link} to="/forgot-password?role=admin" color="red.300">Reset here</ChakraLink></Text><Text borderTopWidth="1px" borderColor="whiteAlpha.200" pt={3}>Student? <ChakraLink as={Link} to="/login" color="brand.300">Go to Student Login</ChakraLink></Text></Stack>
-      </Box></Container>
+        <div className="stack stack--small" style={{ textAlign: 'center', marginTop: '1.5rem', fontSize: '.9rem' }}>
+          <p>New Faculty? <Link to="/admin/register">Register with Invite Code</Link></p>
+          <p>Forgot password? <Link to="/forgot-password?role=admin">Reset here</Link></p>
+          <hr className="divider" />
+          <p>Student? <Link to="/login">Go to Student Login</Link></p>
+        </div>
+      </section>
+    </main>
   );
 };
 

@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import apiClient from '../services/apiClient';
 import { useCourses } from '../context/CourseContext';
-import { Badge, Box, Button, Container, Flex, Heading, Input, Progress, Table, TableContainer, Tbody, Td, Text, Th, Thead, Tr } from '@chakra-ui/react';
 
 const CourseRoster = () => {
   const { id } = useParams();
@@ -11,14 +10,12 @@ const CourseRoster = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-
   const safeCourses = Array.isArray(courses) ? courses : [];
   const course = safeCourses.find((item) => String(item._id || item.id) === String(id));
   const courseTitle = course?.title || course?.courseName || 'Course Details';
 
   useEffect(() => {
     let isMounted = true;
-
     const fetchRoster = async () => {
       try {
         setLoading(true);
@@ -26,25 +23,21 @@ const CourseRoster = () => {
           apiClient.get('/enrollments', { params: { courseId: id } }),
           apiClient.get('/progress', { params: { courseId: id } })
         ]);
-        const progressByStudent = new Map(
-          (progressResponse.data.progress || []).map((item) => [
-            String(item.student?._id || item.student),
-            item.progressPercentage
-          ])
-        );
+        const progressByStudent = new Map((progressResponse.data.progress || []).map((item) => [
+          String(item.student?._id || item.student),
+          item.progressPercentage
+        ]));
         const roster = (enrollmentsResponse.data.enrollments || []).map((enrollment) => {
-            const student = enrollment.student;
-            const progress = Number(progressByStudent.get(String(student?._id))) || 0;
-
-            return {
-              id: enrollment._id,
-              name: student?.name || 'Student unavailable',
-              email: student?.email || 'Email unavailable',
-              date: enrollment.enrolledAt || enrollment.createdAt || 'Not available',
-              progress: Math.min(Math.max(progress, 0), 100)
-            };
-          });
-
+          const student = enrollment.student;
+          const progress = Number(progressByStudent.get(String(student?._id))) || 0;
+          return {
+            id: enrollment._id,
+            name: student?.name || 'Student unavailable',
+            email: student?.email || 'Email unavailable',
+            date: enrollment.enrolledAt || enrollment.createdAt || null,
+            progress: Math.min(Math.max(progress, 0), 100)
+          };
+        });
         if (isMounted) {
           setStudents(roster);
           setError('');
@@ -56,116 +49,76 @@ const CourseRoster = () => {
           setError('Unable to load this course roster.');
         }
       } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
+        if (isMounted) setLoading(false);
       }
     };
-
     fetchRoster();
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, [id]);
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
-  const filteredStudents = students.filter((student) => {
-    const name = String(student.name || '').toLowerCase();
-    const email = String(student.email || '').toLowerCase();
-    return !normalizedSearch || name.includes(normalizedSearch) || email.includes(normalizedSearch);
-  });
+  const filteredStudents = students.filter((student) => (
+    !normalizedSearch ||
+    String(student.name || '').toLowerCase().includes(normalizedSearch) ||
+    String(student.email || '').toLowerCase().includes(normalizedSearch)
+  ));
 
   const handleDropStudent = async (studentId, studentName) => {
     if (!window.confirm(`Are you sure you want to remove ${studentName} from this course?`)) return;
     try {
       await apiClient.delete(`/enrollments/admin/${studentId}`);
-      setStudents((previousStudents) => previousStudents.filter((student) => student.id !== studentId));
+      setStudents((previous) => previous.filter((student) => student.id !== studentId));
       setError('');
     } catch (deleteError) {
       console.error('Failed to remove student:', deleteError);
-      setError('Unable to remove this student.');
+      setError(deleteError.response?.data?.message || 'Unable to remove this student.');
     }
   };
 
   return (
-    <Container maxW="container.xl" py={10}>
-      <Flex justify="space-between" align={{ base: 'start', md: 'center' }} direction={{ base: 'column', md: 'row' }} gap={4} mb={8}>
-        <Box>
-          <Badge colorScheme="red" mb={2}>Faculty Portal</Badge>
-          <Heading size="lg">Student Roster</Heading>
-          <Text color="gray.400">{courseTitle} ({String(id || 'unknown').toUpperCase()})</Text>
-        </Box>
-        <Button as={Link} to="/admin/courses" variant="outline">Back to Catalog</Button>
-      </Flex>
-
-      <Box bg="gray.800" rounded="lg" overflow="hidden">
-        <Flex p={5} justify="space-between" align="center" gap={4} wrap="wrap">
-          <Input
-            maxW="lg"
-            placeholder="Search students by name or email..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
-          <Text color="gray.400" fontWeight="bold">Total Enrolled: {students.length}</Text>
-        </Flex>
-
-        {error && <Text color="red.300" px={5} pb={4}>{error}</Text>}
-
+    <main className="container container--xl page">
+      <header className="row row--between row--wrap" style={{ marginBottom: '2rem' }}>
+        <div>
+          <span className="badge badge--red">Faculty Portal</span>
+          <h1 className="page-title" style={{ marginTop: '.7rem' }}>Student Roster</h1>
+          <p className="text-muted">{courseTitle} ({String(id || 'unknown').toUpperCase()})</p>
+        </div>
+        <Link className="button button--outline" to="/admin/courses">Back to Catalog</Link>
+      </header>
+      <section className="card">
+        <div className="row row--between row--wrap" style={{ padding: '1.25rem' }}>
+          <input className="input" style={{ maxWidth: '32rem' }} aria-label="Search students" placeholder="Search students by name or email..." value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} />
+          <strong>Total Enrolled: {students.length}</strong>
+        </div>
+        {error && <p className="alert" role="alert" style={{ marginInline: '1.25rem' }}>{error}</p>}
         {loading ? (
-          <Text p={12} textAlign="center">Loading roster...</Text>
+          <div className="loading-state" role="status"><span className="spinner" aria-hidden="true" />Loading roster...</div>
         ) : (
-          <TableContainer>
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>Student Name</Th>
-                  <Th>Email Address</Th>
-                  <Th>Enrollment Date</Th>
-                  <Th>Course Progress</Th>
-                  <Th isNumeric>Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {filteredStudents.length === 0 ? (
-                  <Tr>
-                    <Td colSpan={5} textAlign="center" py={12} color="gray.400">
-                      {searchTerm ? `No students found matching "${searchTerm}"` : 'No students are enrolled in this course yet.'}
-                    </Td>
-                  </Tr>
-                ) : (
-                  filteredStudents.map((student) => (
-                    <Tr key={student.id}>
-                      <Td fontWeight="bold">{student.name}</Td>
-                      <Td color="gray.400">{student.email}</Td>
-                      <Td>{student.date}</Td>
-                      <Td minW="180px">
-                        <Flex justify="space-between" fontSize="sm" mb={1}>
-                          <Text>{student.progress}%</Text>
-                          {student.progress === 100 && <Badge colorScheme="green">Complete</Badge>}
-                        </Flex>
-                        <Progress value={student.progress} colorScheme={student.progress === 100 ? 'green' : 'brand'} size="sm" />
-                      </Td>
-                      <Td isNumeric>
-                        <Button
-                          onClick={() => handleDropStudent(student.id, student.name)}
-                          size="sm"
-                          variant="outline"
-                          colorScheme="red"
-                          aria-label={`Drop ${student.name}`}
-                        >
-                          Drop Student
-                        </Button>
-                      </Td>
-                    </Tr>
-                  ))
+          <div className="table-wrap" style={{ border: 0, borderRadius: 0 }}>
+            <table className="data-table">
+              <thead><tr><th>Student Name</th><th>Email Address</th><th>Enrollment Date</th><th>Course Progress</th><th>Actions</th></tr></thead>
+              <tbody>
+                {filteredStudents.length ? filteredStudents.map((student) => (
+                  <tr key={student.id}>
+                    <td><strong>{student.name}</strong></td>
+                    <td>{student.email}</td>
+                    <td>{student.date ? new Date(student.date).toLocaleDateString() : 'Not available'}</td>
+                    <td style={{ minWidth: 180 }}>
+                      <div className="row row--between"><span>{student.progress}%</span>{student.progress === 100 && <span className="badge badge--green">Complete</span>}</div>
+                      <div className="progress-track" style={{ marginTop: '.4rem' }}><span style={{ width: `${student.progress}%`, background: student.progress === 100 ? '#4ade80' : undefined }} /></div>
+                    </td>
+                    <td><button className="button button--danger button--small" type="button" onClick={() => handleDropStudent(student.id, student.name)} aria-label={`Drop ${student.name}`}>Drop Student</button></td>
+                  </tr>
+                )) : (
+                  <tr><td colSpan={5} style={{ textAlign: 'center', paddingBlock: '3rem' }}>{searchTerm ? `No students found matching "${searchTerm}"` : 'No students are enrolled in this course yet.'}</td></tr>
                 )}
-              </Tbody>
-            </Table>
-          </TableContainer>
+              </tbody>
+            </table>
+          </div>
         )}
-      </Box>
-    </Container>
+      </section>
+    </main>
   );
 };
+
 export default CourseRoster;

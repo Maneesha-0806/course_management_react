@@ -58,12 +58,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
+  const logout = (redirectTo = '/login') => {
     // Task 10: Implement logout functionality
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setUser(null);
-    window.location.href = '/login';
+    window.location.href = redirectTo;
   };
 
   return (
