@@ -1,84 +1,140 @@
-# AcademiaX Course Management
+# AcademiaX — Course Management & E-Learning System
 
-AcademiaX is a React/Vite frontend with an Express, MongoDB, JWT, and Socket.IO backend. It supports student and faculty/admin accounts, course catalog and enrollment, learning progress, assignments and grading, notifications, and direct messages.
+AcademiaX is a full-stack React and Node.js course-management and e-learning application. Students can browse courses, enroll, track learning progress, submit assignments, view certificates, and communicate in real time. Faculty and administrators can manage courses, inspect rosters and progress, and grade submissions.
 
-## Local development
+## Deployment Status
 
-Requirements: Node.js 20.19+ or 22.12+, npm, and MongoDB. For testing transactional student deletion, use MongoDB Atlas or a local replica set (a standalone MongoDB server does not support transactions).
+**Status: Not deployed yet.**  
+AcademiaX is currently configured and running in a local development environment. Production deployment (MongoDB Atlas for the database, Render for the Express/Socket.IO backend, and Vercel for the React frontend) has not been completed yet.
 
-1. Copy `backend/.env.example` to `backend/.env`. Replace every placeholder with a unique, strong value. At minimum configure `MONGO_URI`, `JWT_SECRET`, and `FACULTY_SECRET`.
-2. Start the API:
+---
 
-   ```powershell
-   cd backend
-   npm install
-   npm run dev
-   ```
+## Tech Stack
 
-3. Configure `academiax-frontend/.env` from `.env.example` and start the frontend in a second terminal:
+### Frontend (`academiax-frontend`)
+- **Framework:** React 19, Vite 8, React Router DOM 7
+- **Styling:** Native CSS (no UI framework dependencies)
+- **Networking & Realtime:** Axios, Socket.IO Client
 
-   ```powershell
-   cd academiax-frontend
-   npm install
-   npm run dev
-   ```
+### Backend (`backend`)
+- **Runtime & Framework:** Node.js (CommonJS), Express
+- **Database:** MongoDB with Mongoose
+- **Authentication & Security:** JWT (HS256), bcryptjs, Helmet, CORS, express-rate-limit, express-validator, Morgan
+- **Realtime:** Socket.IO
 
-The API listens on `http://localhost:5005`; versioned endpoints use `/api/v1`. The frontend runs at `http://localhost:5173`. Check `http://localhost:5005/api/health` before opening the app.
+---
 
-## First administrator account
+## Features
 
-Set `ADMIN_EMAIL` and a unique `ADMIN_PASSWORD` of at least 12 characters in the backend environment, then run this once against the intended database:
+- **Role-Based Access Control:** Separate workflows and backend authorization for `student`, `faculty`, and `admin` roles.
+- **Authentication & Profiles:** Registration with password hashing (12–72 characters), invite-code-gated faculty registration (`@academiax.edu`), JWT login with rate limiting, and authenticated profile management.
+- **Course Management:** Public course catalog and details; faculty/admin course creation, editing, status management (`Active` / `Draft`), and ownership enforcement.
+- **Enrollments & Learning Progress:** Student enrollment, withdrawal (preserving history), re-enrollment, lesson progress tracking, and automatic completion status at 100%.
+- **Assignments & Grading:** Enrolled students can submit assignments; owning faculty and admins can review and grade submissions, automatically triggering student notifications.
+- **Real-Time Chat & Notifications:** Authenticated Socket.IO messaging with contact scoping (classmates, course instructors, and admins) and persistent notifications.
+- **Admin Student Management:** Admin-only student CRUD with transactional cascading deletion (requires a MongoDB replica set).
+
+---
+
+## Repository Structure
+
+```text
+course_management_system_react/
+├── academiax-frontend/   # React + Vite SPA
+├── backend/              # Express + Mongoose + Socket.IO API
+├── docs/                 # Database schema & verification guides
+├── mock-api/             # Read-only legacy submission archive
+├── project_context.md    # Architecture and implementation reference
+└── README.md
+```
+
+---
+
+## Local Setup
+
+### Prerequisites
+- Node.js 20+ and npm
+- MongoDB (local `localhost:27017` for general development, or a MongoDB replica set / Atlas cluster for transactional student deletion)
+
+### 1. Backend Setup
 
 ```powershell
 cd backend
-npm run create:admin
+npm install
+Copy-Item .env.example .env
 ```
 
-The script refuses to overwrite an existing account. Do not expose administrator credentials or `FACULTY_SECRET` in frontend variables, source code, screenshots, or version control. Faculty registration checks the secret and institution email on the server; a bad invite code is rejected.
+Edit `backend/.env` and configure the required variables:
 
-## Verification
+```text
+PORT=5005
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+MONGO_URI=mongodb://127.0.0.1:27017/academiax
+JWT_SECRET=<at-least-32-random-characters>
+JWT_EXPIRES_IN=1h
+FACULTY_SECRET=<your-faculty-invite-secret>
+ADMIN_EMAIL=admin@academiax.edu
+ADMIN_PASSWORD=<at-least-12-characters>
+```
 
-Use the step-by-step local and production smoke-test list in [docs/verification.md](./docs/verification.md). It covers student/admin flows, API access controls, MongoDB persistence, transactions, realtime messaging, direct-route refreshes, and deployment checks.
+Create the initial administrator account and start the backend:
 
-## Deployment handoff (Vercel + Render or equivalent)
+```powershell
+npm run create:admin
+npm run dev
+```
 
-This repository is prepared for deployment, but has **not** been deployed or verified against your provider accounts. Configure these values in provider dashboards; never commit production `.env` files.
+Verify the API is running at `http://localhost:5005/api/health`.
 
-### Backend service
+### 2. Frontend Setup
 
-- Deploy `backend/` as a Node web service. Use `npm install` to install dependencies and `npm start` to start the service. The host-provided `PORT` is used.
-- Configure:
-  - `NODE_ENV=production`
-  - `MONGO_URI` — production Atlas connection string; restrict its database user/network access.
-  - `JWT_SECRET` — long, random, private signing secret.
-  - `JWT_EXPIRES_IN=1h` (or your chosen lifetime).
-  - `FACULTY_SECRET` — a separate, long, random invite secret.
-  - `CLIENT_URL` — exact HTTPS frontend origin, such as `https://your-app.vercel.app`; comma-separate any additional trusted origins.
-  - `ADMIN_EMAIL` and `ADMIN_PASSWORD` only when running the one-time admin creation script.
-- Create the initial admin against the production database through the provider shell or a trusted local machine with those environment variables. Do not create it by exposing credentials in a browser request.
-- Confirm `https://<backend-host>/api/health` returns HTTP 200 and verify the backend logs show a successful MongoDB connection before accepting traffic.
+Open a second terminal:
 
-### Frontend on Vercel
+```powershell
+cd academiax-frontend
+npm install
+npm run dev
+```
 
-- Set the project root to `academiax-frontend/`, build command to `npm run build`, and output directory to `dist`.
-- Set build-time environment variables:
-  - `VITE_API_URL=https://<backend-host>` (origin only; the app adds `/api/v1`).
-  - `VITE_SOCKET_URL=https://<backend-host>` (origin only).
-- Add the exact Vercel HTTPS origin to backend `CLIENT_URL`. Rebuild/redeploy the frontend after changing `VITE_*` values.
-- `academiax-frontend/vercel.json` rewrites browser routes to `index.html`; test refreshes on a nested route after deployment.
+The frontend runs at `http://localhost:5173` and connects to `http://localhost:5005` by default (configurable via `VITE_API_URL` and `VITE_SOCKET_URL` in `academiax-frontend/.env`).
 
-### Before public launch
+---
 
-- Use the checklist in [docs/verification.md](./docs/verification.md) against the production URLs, with test accounts and non-sensitive data.
-- Confirm Atlas transactions work by testing an admin student deletion with dependent records, then verify every dependent record is removed.
-- Rotate any secret that was ever committed, shared, or used as a placeholder. Store provider secrets only in the provider's secret manager.
-- Establish backups, retention, alerting, and a rollback plan for the production database and service.
-- Note that the current per-socket message rate limit is local to one Socket.IO connection and is not shared across tabs or backend instances.
+## API Overview
 
-## Current feature limits
+Base URL: `http://localhost:5005/api/v1`
 
-- Video playback is simulated; persistent course video/module uploads are not implemented.
-- Course materials are placeholder entries without downloadable files.
-- Password reset is unavailable until reset tokens and an email delivery provider are configured. The UI explicitly reports this instead of pretending an email was sent or a password changed.
+- **Health:** `GET /api/health`
+- **Auth:** `POST /auth/register`, `POST /auth/login`
+- **Profile:** `GET /profile`, `PUT /profile`
+- **Students (Admin):** `GET /students`, `GET /students/:id`, `POST /students`, `PUT /students/:id`, `DELETE /students/:id`
+- **Courses:** `GET /courses`, `GET /courses/:id`, `POST /courses`, `PUT /courses/:id`, `DELETE /courses/:id`
+- **Enrollments:** `POST /enrollments`, `GET /enrollments/my-courses`, `DELETE /enrollments/:courseId`, `GET /enrollments`, `DELETE /enrollments/admin/:enrollmentId`
+- **Progress:** `PUT /progress`, `GET /progress/my-progress`, `GET /progress`
+- **Submissions:** `GET /submissions`, `GET /submissions/my-submissions`, `POST /submissions`, `PATCH /submissions/:id/grade`
+- **Messages & Notifications:** `GET /messages/contacts`, `GET /messages/:userId`, `GET /notifications`, `PATCH /notifications/:id/read`
 
-See [docs/database-schema.md](./docs/database-schema.md) for the MongoDB relationship diagram, validation, indexes, and transaction behavior.
+---
+
+## Testing Summary
+
+Local verification completed so far:
+- **Authentication & Authorization:** Verified student registration (`201`), duplicate email rejection (`409`), password length validation (`400`), role-injection protection, invalid faculty key rejection (`403`), login (`200` / `401`), NoSQL operator injection rejection (`400`), and JWT middleware enforcement (`401`).
+- **Students & Profile:** Verified admin-only student listing/creation/updating, role scoping (`403` for student/faculty), profile updates, and password/email change protection (`403` without current password). Confirmed standalone MongoDB safely rejects transactional student deletion without partial deletes.
+- **Courses:** Verified public catalog reads, course creation, `Draft` status persistence, and role/ownership checks.
+- **Frontend:** Verified initial UI flows locally against the Express/MongoDB backend.
+
+Not yet tested:
+- Transactional cascading student deletion on a MongoDB replica set / Atlas.
+- Full Socket.IO live multi-user chat, login rate-limit (`429`), and production deployment smoke tests (pending deployment).
+
+---
+
+## Known Limitations
+
+- Video playback and course-material downloads are currently placeholders.
+- Certificate generation is frontend-driven with no dedicated persistence API.
+- Password recovery endpoints and email delivery are not implemented.
+- Login and Socket.IO rate limits are stored in memory per backend process.
+- Deleting a course does not currently cascade-delete associated enrollments, progress, or submissions.
