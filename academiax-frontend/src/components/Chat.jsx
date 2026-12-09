@@ -61,7 +61,6 @@ function Chat() {
     recipientRef.current = recipient;
     requestRef.current += 1;
     const requestId = requestRef.current;
-    setMessages([]);
     if (!recipient) return;
 
     apiClient.get(`/messages/${recipient}`)
@@ -106,7 +105,7 @@ function Chat() {
           <select
             className="select"
             value={recipient}
-            onChange={(event) => { setRecipient(event.target.value); setError(''); }}
+            onChange={(event) => { setRecipient(event.target.value); setMessages([]); setError(''); }}
             disabled={contactsLoading}
           >
             <option value="">{contactsLoading ? 'Loading contacts…' : 'Select a contact'}</option>

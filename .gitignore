@@ -2,3 +2,7 @@
 **/node_modules/
 academiax-frontend/dist/
 npm-debug.log*
+seed-output.json
+postman-env.json
+seed-test-data.mjs
+testing-plan.md
