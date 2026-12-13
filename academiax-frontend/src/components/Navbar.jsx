@@ -19,8 +19,6 @@ const Navbar = () => {
           <RouterLink to="/progress">Progress</RouterLink>
           <RouterLink to="/assignments">Assignments</RouterLink>
           <RouterLink to="/notifications">Notifications</RouterLink>
-          <RouterLink to="/certificate">Certificates</RouterLink>
-          <RouterLink to="/settings">Settings</RouterLink>
           <RouterLink to="/chat">Chat</RouterLink>
         </>
       )}
@@ -31,8 +29,6 @@ const Navbar = () => {
           <RouterLink to="/admin/assignments">Manage Assignments</RouterLink>
           <RouterLink to="/admin/roster">Manage Roster</RouterLink>
           <RouterLink to="/admin/notifications">Manage Notifications</RouterLink>
-          <RouterLink to="/admin/certificate">Manage Certificates</RouterLink>
-          <RouterLink to="/admin/settings">Admin Settings</RouterLink>
           <RouterLink to="/admin/chat">Admin Chat</RouterLink>
         </>
       )}
