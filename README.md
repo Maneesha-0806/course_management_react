@@ -2,39 +2,39 @@
 
 AcademiaX is a full-stack React and Node.js course-management and e-learning application. Students can browse courses, enroll, track learning progress, submit assignments, view certificates, and communicate in real time. Faculty and administrators can manage courses, inspect rosters and progress, and grade submissions.
 
-## Deployment Status
+## Live Deployment
 
-**Status: Not deployed yet.**  
-AcademiaX is currently configured and running in a local development environment. Production deployment (MongoDB Atlas for the database, Render for the Express/Socket.IO backend, and Vercel for the React frontend) has not been completed yet.
+AcademiaX is deployed and live in production:
 
----
+* **Frontend (Vercel):** [https://course-management-react-seven.vercel.app](https://course-management-react-seven.vercel.app)
+* **Backend API (Railway):** [https://coursemanagementreact-production.up.railway.app](https://coursemanagementreact-production.up.railway.app)
+* **API Health Check:** [https://coursemanagementreact-production.up.railway.app/api/health](https://coursemanagementreact-production.up.railway.app/api/health)
+* **Database:** MongoDB Atlas (M0 Free Tier Replica Set)
 
 ## Tech Stack
 
 ### Frontend (`academiax-frontend`)
-- **Framework:** React 19, Vite 8, React Router DOM 7
-- **Styling:** Native CSS (no UI framework dependencies)
-- **Networking & Realtime:** Axios, Socket.IO Client
+
+* **Framework:** React 19, Vite 8, React Router DOM 7
+* **Styling:** Native CSS (no UI framework dependencies)
+* **Networking & Realtime:** Axios, Socket.IO Client
 
 ### Backend (`backend`)
-- **Runtime & Framework:** Node.js (CommonJS), Express
-- **Database:** MongoDB with Mongoose
-- **Authentication & Security:** JWT (HS256), bcryptjs, Helmet, CORS, express-rate-limit, express-validator, Morgan
-- **Realtime:** Socket.IO
 
----
+* **Runtime & Framework:** Node.js (CommonJS), Express
+* **Database:** MongoDB with Mongoose
+* **Authentication & Security:** JWT (HS256), bcryptjs, Helmet, CORS, express-rate-limit, express-validator, Morgan
+* **Realtime:** Socket.IO
 
 ## Features
 
-- **Role-Based Access Control:** Separate workflows and backend authorization for `student`, `faculty`, and `admin` roles.
-- **Authentication & Profiles:** Registration with password hashing (12–72 characters), invite-code-gated faculty registration (`@academiax.edu`), JWT login with rate limiting, and authenticated profile management.
-- **Course Management:** Public course catalog and details; faculty/admin course creation, editing, status management (`Active` / `Draft`), and ownership enforcement.
-- **Enrollments & Learning Progress:** Student enrollment, withdrawal (preserving history), re-enrollment, lesson progress tracking, and automatic completion status at 100%.
-- **Assignments & Grading:** Enrolled students can submit assignments; owning faculty and admins can review and grade submissions, automatically triggering student notifications.
-- **Real-Time Chat & Notifications:** Authenticated Socket.IO messaging with contact scoping (classmates, course instructors, and admins) and persistent notifications.
-- **Admin Student Management:** Admin-only student CRUD with transactional cascading deletion (requires a MongoDB replica set).
-
----
+* **Role-Based Access Control:** Separate workflows and backend authorization for `student`, `faculty`, and `admin` roles.
+* **Authentication & Profiles:** Registration with password hashing (12–72 characters), invite-code-gated faculty registration (`@academiax.edu`), JWT login with rate limiting, and authenticated profile management.
+* **Course Management:** Public course catalog and details; faculty/admin course creation, editing, status management (`Active` / `Draft`), and ownership enforcement.
+* **Enrollments & Learning Progress:** Student enrollment, withdrawal (preserving history), re-enrollment, lesson progress tracking, and automatic completion status at 100%.
+* **Assignments & Grading:** Enrolled students can submit assignments; owning faculty and admins can review and grade submissions, automatically triggering student notifications.
+* **Real-Time Chat & Notifications:** Authenticated Socket.IO messaging with contact scoping (classmates, course instructors, and admins) and persistent notifications.
+* **Admin Student Management:** Admin-only student CRUD with transactional cascading deletion (requires a MongoDB replica set).
 
 ## Repository Structure
 
@@ -48,13 +48,12 @@ course_management_system_react/
 └── README.md
 ```
 
----
-
 ## Local Setup
 
 ### Prerequisites
-- Node.js 20+ and npm
-- MongoDB (local `localhost:27017` for general development, or a MongoDB replica set / Atlas cluster for transactional student deletion)
+
+* Node.js 20+ and npm
+* MongoDB (local `localhost:27017` for general development, or a MongoDB replica set / Atlas cluster for transactional student deletion)
 
 ### 1. Backend Setup
 
@@ -99,42 +98,37 @@ npm run dev
 
 The frontend runs at `http://localhost:5173` and connects to `http://localhost:5005` by default (configurable via `VITE_API_URL` and `VITE_SOCKET_URL` in `academiax-frontend/.env`).
 
----
-
 ## API Overview
 
-Base URL: `http://localhost:5005/api/v1`
+* **Production Base URL:** `https://coursemanagementreact-production.up.railway.app/api/v1`
+* **Local Base URL:** `http://localhost:5005/api/v1`
 
-- **Health:** `GET /api/health`
-- **Auth:** `POST /auth/register`, `POST /auth/login`
-- **Profile:** `GET /profile`, `PUT /profile`
-- **Students (Admin):** `GET /students`, `GET /students/:id`, `POST /students`, `PUT /students/:id`, `DELETE /students/:id`
-- **Courses:** `GET /courses`, `GET /courses/:id`, `POST /courses`, `PUT /courses/:id`, `DELETE /courses/:id`
-- **Enrollments:** `POST /enrollments`, `GET /enrollments/my-courses`, `DELETE /enrollments/:courseId`, `GET /enrollments`, `DELETE /enrollments/admin/:enrollmentId`
-- **Progress:** `PUT /progress`, `GET /progress/my-progress`, `GET /progress`
-- **Submissions:** `GET /submissions`, `GET /submissions/my-submissions`, `POST /submissions`, `PATCH /submissions/:id/grade`
-- **Messages & Notifications:** `GET /messages/contacts`, `GET /messages/:userId`, `GET /notifications`, `PATCH /notifications/:id/read`
-
----
+* **Health:** `GET /api/health`
+* **Auth:** `POST /auth/register`, `POST /auth/login`
+* **Profile:** `GET /profile`, `PUT /profile`
+* **Students (Admin):** `GET /students`, `GET /students/:id`, `POST /students`, `PUT /students/:id`, `DELETE /students/:id`
+* **Courses:** `GET /courses`, `GET /courses/:id`, `POST /courses`, `PUT /courses/:id`, `DELETE /courses/:id`
+* **Enrollments:** `POST /enrollments`, `GET /enrollments/my-courses`, `DELETE /enrollments/:courseId`, `GET /enrollments`, `DELETE /enrollments/admin/:enrollmentId`
+* **Progress:** `PUT /progress`, `GET /progress/my-progress`, `GET /progress`
+* **Submissions:** `GET /submissions`, `GET /submissions/my-submissions`, `POST /submissions`, `PATCH /submissions/:id/grade`
+* **Messages & Notifications:** `GET /messages/contacts`, `GET /messages/:userId`, `GET /notifications`, `PATCH /notifications/:id/read`
 
 ## Testing Summary
 
-Local verification completed so far:
-- **Authentication & Authorization:** Verified student registration (`201`), duplicate email rejection (`409`), password length validation (`400`), role-injection protection, invalid faculty key rejection (`403`), login (`200` / `401`), NoSQL operator injection rejection (`400`), and JWT middleware enforcement (`401`).
-- **Students & Profile:** Verified admin-only student listing/creation/updating, role scoping (`403` for student/faculty), profile updates, and password/email change protection (`403` without current password). Confirmed standalone MongoDB safely rejects transactional student deletion without partial deletes.
-- **Courses:** Verified public catalog reads, course creation, `Draft` status persistence, and role/ownership checks.
-- **Frontend:** Verified initial UI flows locally against the Express/MongoDB backend.
+### Local Verification
+* **Authentication & Authorization:** Verified student registration (`201`), duplicate email rejection (`409`), password length validation (`400`), role-injection protection, invalid faculty key rejection (`403`), login (`200` / `401`), NoSQL operator injection rejection (`400`), and JWT middleware enforcement (`401`).
+* **Students & Profile:** Verified admin-only student listing/creation/updating, role scoping (`403` for student/faculty), profile updates, and password/email change protection (`403` without current password). Confirmed standalone MongoDB safely rejects transactional student deletion without partial deletes.
+* **Courses:** Verified public catalog reads, course creation, `Draft` status persistence, and role/ownership checks.
 
-Not yet tested:
-- Transactional cascading student deletion on a MongoDB replica set / Atlas.
-- Full Socket.IO live multi-user chat, login rate-limit (`429`), and production deployment smoke tests (pending deployment).
-
----
+### Production Verification (Vercel + Railway + MongoDB Atlas)
+* **Backend Health & Database:** Confirmed `GET /api/health` returns `200 OK` on Railway and connects to MongoDB Atlas.
+* **Frontend & CORS:** Confirmed Vercel frontend communicates with the Railway API without CORS errors and handles SPA routing cleanly.
+* **User Flows:** Created production admin account in Atlas, verified live student registration, and confirmed the protected `/chat` route loads in production.
 
 ## Known Limitations
 
-- Video playback and course-material downloads are currently placeholders.
-- Certificate generation is frontend-driven with no dedicated persistence API.
-- Password recovery endpoints and email delivery are not implemented.
-- Login and Socket.IO rate limits are stored in memory per backend process.
-- Deleting a course does not currently cascade-delete associated enrollments, progress, or submissions.
+* Video playback and course-material downloads are currently placeholders.
+* Certificate generation is frontend-driven with no dedicated persistence API.
+* Password recovery endpoints and email delivery are not implemented.
+* Login and Socket.IO rate limits are stored in memory per backend process.
+* Deleting a course does not currently cascade-delete associated enrollments, progress, or submissions.
